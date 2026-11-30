@@ -111,7 +111,7 @@ jobs:
         shell: bash
         run: |
           app=desktop/build/compose/binaries/main/app
-          if [ -d "$app/OpenTune.app" ]; then "$app/OpenTune.app/Contents/MacOS/OpenTune" --self-check; else "$app/OpenTune/bin/OpenTune" --self-check; fi
+          if [ -d "$app/FT-music.app" ]; then "$app/FT-music.app/Contents/MacOS/FT-music" --self-check; else "$app/FT-music/bin/FT-music" --self-check; fi
       - name: Name the files for the release
         shell: bash
         run: |
@@ -120,17 +120,17 @@ jobs:
           bin=desktop/build/compose/binaries/main
           case "$RUNNER_OS" in
             Linux)
-              cp "$bin"/deb/*.deb "$out/OpenTune-$TAG-linux-amd64.deb"
-              cp "$bin"/rpm/*.rpm "$out/OpenTune-$TAG-linux-x86_64.rpm"
-              desktop/packaging/appimage.sh "$bin/app/OpenTune" "$out/OpenTune-$TAG-linux-x86_64.AppImage"
+              cp "$bin"/deb/*.deb "$out/FT-music-$TAG-linux-amd64.deb"
+              cp "$bin"/rpm/*.rpm "$out/FT-music-$TAG-linux-x86_64.rpm"
+              desktop/packaging/appimage.sh "$bin/app/FT-music" "$out/FT-music-$TAG-linux-x86_64.AppImage"
               ;;
             Windows)
-              cp "$bin"/msi/*.msi "$out/OpenTune-$TAG-windows-x64.msi"
-              cp "$bin"/exe/*.exe "$out/OpenTune-$TAG-windows-x64-setup.exe"
-              pwsh -NoProfile -Command "Compress-Archive -Path '$bin/app/OpenTune' -DestinationPath '$out/OpenTune-$TAG-windows-x64-portable.zip'"
+              cp "$bin"/msi/*.msi "$out/FT-music-$TAG-windows-x64.msi"
+              cp "$bin"/exe/*.exe "$out/FT-music-$TAG-windows-x64-setup.exe"
+              pwsh -NoProfile -Command "Compress-Archive -Path '$bin/app/FT-music' -DestinationPath '$out/FT-music-$TAG-windows-x64-portable.zip'"
               ;;
             macOS)
-              cp "$bin"/dmg/*.dmg "$out/OpenTune-$TAG-macos-$(uname -m | sed 's/x86_64/x64/').dmg"
+              cp "$bin"/dmg/*.dmg "$out/FT-music-$TAG-macos-$(uname -m | sed 's/x86_64/x64/').dmg"
               ;;
           esac
           ls -la "$out"

@@ -2,7 +2,6 @@ import { Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { lazyRecovering } from '@/lib/staleBuild';
 import { Toaster } from '@/components/Toast';
 import '@/together/room';
-import { useDiscordPresence } from '@/playback/discordPresence';
 import { startHistoryReporting } from '@/playback/historyReporting';
 import { Outlet, useLocation, useNavigationType } from 'react-router';
 import { PrefetchLink } from '@/components/PrefetchLink';
@@ -120,7 +119,6 @@ export function AppShell() {
   const runtime = useRemoteConfig(s => s.config.data);
   useKeyboardShortcuts();
   useNowPlayingTitle();
-  useDiscordPresence();
   usePageScroll();
   const edge = useScrollEdge();
   // Plays into the account's YouTube Music history (Settings › Share Listening Activity).
@@ -146,8 +144,8 @@ export function AppShell() {
     if (fullScreen) setPlayerUp(true);
   }, [fullScreen]);
   const { pathname } = useLocation();
-  // Once a month each, after some days of use, a GitHub star or Discord invitation;
-  // never over the install banners, and not straight after opening.
+  // Once a month, after five days of use, offer a GitHub star; never over the
+  // install banners, and not straight after opening.
   const [invitation, setInvitation] = useState<Invitation | null>(null);
   useEffect(() => {
     usedToday();
@@ -176,7 +174,7 @@ export function AppShell() {
     banner = (
       <Banner
         title="Play YouTube Music with the OpenTune extension."
-        detail="Playback, YouTube Music sign-in, Spotify and Discord need the extension. Addons and lyrics work without it."
+        detail="Playback, YouTube Music sign-in and Spotify need the extension. Addons and lyrics work without it."
         action={
           <PrefetchLink className={bannerButtonClass} to="/extension">
             Get the Extension
@@ -188,23 +186,18 @@ export function AppShell() {
   }
 
   if (!banner && runtime.communityPrompts && invitation) {
-    const discord = invitation === 'discord';
     const close = () => setInvitation(null);
     banner = (
       <Banner
-        title={discord ? 'Come say hi on Discord.' : 'Made for music. Built together.'}
-        detail={
-          discord
-            ? 'Talk to other listeners, swap add-ons, report bugs and hear about new features first.'
-            : 'OpenTune is free and open source. A star on GitHub helps more listeners find it.'
-        }
+        title="Made for music. Built together."
+        detail="OpenTune is free and open source. A star on GitHub helps more listeners find it."
         action={
           <span className="flex items-center gap-3">
             <button className="type-body-emphasized text-white opacity-85 hover:opacity-100" onClick={() => { answered(invitation, true); close(); }}>
               Don’t show again
             </button>
-            <a className={bannerButtonClass} href={discord ? runtime.links.discord : runtime.links.github} target="_blank" rel="noreferrer" onClick={close}>
-              {discord ? 'Join the Discord' : 'Star on GitHub'}
+            <a className={bannerButtonClass} href={runtime.links.github} target="_blank" rel="noreferrer" onClick={close}>
+              Star on GitHub
             </a>
           </span>
         }
@@ -252,4 +245,3 @@ export function AppShell() {
     </div>
   );
 }
-

@@ -6,12 +6,8 @@ import { matchPatternsFor, SITE_ORIGINS } from './site.config';
 /** OPENTUNE_STORE_BUILD=1 for a Chrome Web Store upload. */
 const STORE_BUILD = process.env.OPENTUNE_STORE_BUILD === '1';
 
-/**
- * Discord presence is user-token automation (prompt §7.3), so it is a build
- * flag: on for the site's own zips, off for a Web Store upload unless
- * DISCORD_PRESENCE=1 says otherwise.
- */
-const DISCORD_PRESENCE = process.env.DISCORD_PRESENCE ? process.env.DISCORD_PRESENCE === '1' : !STORE_BUILD;
+/** Discord presence and its connection flow are disabled in FT-music builds. */
+const DISCORD_PRESENCE = false;
 const DISCORD_ORIGINS = ['https://discord.com/*'];
 /** OpenTune's own Discord application, for cover images and buttons; empty leaves both to plain links. */
 const DISCORD_APP_ID = (process.env.DISCORD_APP_ID ?? '').trim();
@@ -31,12 +27,10 @@ export default defineConfig({
   }),
   manifest: ({ browser }) => ({
     name: 'OpenTune',
-    description: 'Connects the OpenTune web player to YouTube Music, Spotify and Discord.',
+    description: 'Connects the OpenTune web player to YouTube Music and Spotify.',
     homepage_url: 'https://justshivv.github.io/Opentune/player/',
     // `cookies` reads the YouTube session for signed-in requests (phase 5);
     // the cookies themselves never leave the extension (lib/ytAuth.ts).
-    // `scripting` reads the Discord token from a discord.com tab, and only on
-    // the user's "Connect Discord" (lib/discord.ts).
     permissions: ['storage', 'declarativeNetRequest', 'cookies', ...(DISCORD_PRESENCE ? ['scripting'] : [])],
     // YouTube (phases 3 and 5) and Spotify (phase 9; the sp_dc cookie is read
     // and used here only, lib/spotify.ts). The site's own origins are listed
@@ -55,8 +49,7 @@ export default defineConfig({
       ...matchPatternsFor(SITE_ORIGINS),
     ],
     // Granted at use time, on the extension's own pages: lyric providers the
-    // page can't reach itself (grant.html), and discord.com when the user
-    // connects Discord (discord.html).
+    // page can't reach itself (grant.html).
     optional_host_permissions: ['https://*/*', ...LYRIC_ORIGINS.map(patternOf), ...(DISCORD_PRESENCE ? DISCORD_ORIGINS : [])],
     ...(browser === 'firefox'
       ? {
@@ -77,7 +70,7 @@ export default defineConfig({
           ...(!STORE_BUILD && { key: devPublicKey }),
         }),
   }),
-  // The connect page only exists in builds that include Discord.
+  // FT-music builds omit the Discord connect entrypoint.
   filterEntrypoints: DISCORD_PRESENCE ? undefined : ['background', 'popup', 'grant', 'relay'],
   hooks: {
     // Firefox only: the relay content script runs on the site's origins.
@@ -90,4 +83,3 @@ export default defineConfig({
     },
   },
 });
-

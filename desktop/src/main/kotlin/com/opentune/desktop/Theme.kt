@@ -22,8 +22,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ColorScheme
-import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
@@ -48,91 +46,60 @@ import androidx.compose.ui.unit.sp
 internal val LocalArtworkSeed = staticCompositionLocalOf<Color?> { null }
 
 /**
- * The desktop's theme: calm neutral greys with white as the accent, as a Mac
- * music app looks, so the covers bring the colour; a light version in light
- * mode, and the chosen typeface. The phone's true-black setting is left to
- * the player here: a whole desktop window of black is harsh on a big screen.
+ * The desktop theme follows the same FT-music palette as Android: the selected
+ * accent (or current artwork when enabled) colors controls, while branded
+ * olive surfaces keep the whole window cohesive in both light and dark modes.
  */
 @Composable
 fun DesktopTheme(artworkSeed: Color? = null, content: @Composable () -> Unit) {
     val settings by AppSettings.theme.collectAsState()
     val dark = when (settings.mode) { ThemeMode.DARK -> true; ThemeMode.LIGHT -> false; ThemeMode.SYSTEM -> isSystemInDarkTheme() }
-    val scheme = studioScheme(dark)
+    val seed = artworkSeed?.takeIf { settings.colorFromArtwork } ?: Color(settings.seedColor)
+    val generated = rememberDynamicColorScheme(
+        seedColor = seed,
+        isDark = dark,
+        isAmoled = dark && settings.pureBlack,
+        style = PaletteStyle.valueOf(settings.paletteStyle.name),
+    )
+    val branded = generated.withFtMusicSurfaces(dark)
+    val scheme = (if (dark && settings.pureBlack) branded.toPureBlack() else branded).animated()
     val type = rememberType(settings)
     MaterialTheme(colorScheme = scheme, typography = type, shapes = AppShapes) {
         CompositionLocalProvider(LocalArtworkSeed provides artworkSeed, content = content)
     }
 }
 
-/** The desktop's own greys, the ones every page and bar is drawn from. */
-internal object Studio {
-    val Page = Color(0xFF1E1E20)
-    val Sidebar = Color(0xFF171719)
-    val Raised = Color(0xFF2A2A2D)
-    val Secondary = Color(0xFF8E8E93)
-    val Divider = Color(0xFF2C2C2E)
-    val Destructive = Color(0xFFFF453A)
-}
 
-internal fun studioScheme(dark: Boolean): ColorScheme = if (dark) {
-    val page = Studio.Page
-    darkColorScheme(
-        primary = Color.White,
-        onPrimary = Color.Black,
-        primaryContainer = Color.White.copy(alpha = 0.16f),
-        onPrimaryContainer = Color.White,
-        secondary = Color(0xFFD1D1D6),
-        onSecondary = Color.Black,
-        secondaryContainer = Studio.Raised,
-        onSecondaryContainer = Color.White,
-        tertiary = Color(0xFFD1D1D6),
-        tertiaryContainer = Studio.Raised,
-        onTertiaryContainer = Color.White,
-        background = page,
-        onBackground = Color.White,
-        surface = page,
-        onSurface = Color.White,
-        surfaceVariant = Studio.Raised,
-        onSurfaceVariant = Studio.Secondary,
-        surfaceContainerLowest = Color(0xFF121214),
-        surfaceContainerLow = Studio.Sidebar,
-        surfaceContainer = Color(0xFF232325),
-        surfaceContainerHigh = Studio.Raised,
-        surfaceContainerHighest = Color(0xFF353538),
-        outline = Color(0xFF48484A),
-        outlineVariant = Studio.Divider,
-        error = Studio.Destructive,
-        surfaceTint = Color.White,
-    )
-} else {
-    lightColorScheme(
-        primary = Color.Black,
-        onPrimary = Color.White,
-        primaryContainer = Color.Black.copy(alpha = 0.08f),
-        onPrimaryContainer = Color.Black,
-        secondary = Color(0xFF3A3A3C),
-        secondaryContainer = Color(0xFFE5E5EA),
-        onSecondaryContainer = Color.Black,
-        tertiary = Color(0xFF3A3A3C),
-        tertiaryContainer = Color(0xFFE5E5EA),
-        onTertiaryContainer = Color.Black,
-        background = Color(0xFFFAFAFC),
-        onBackground = Color(0xFF1C1C1E),
-        surface = Color(0xFFFAFAFC),
-        onSurface = Color(0xFF1C1C1E),
-        surfaceVariant = Color(0xFFE5E5EA),
-        onSurfaceVariant = Color(0xFF6E6E73),
-        surfaceContainerLowest = Color.White,
-        surfaceContainerLow = Color(0xFFF0F0F3),
-        surfaceContainer = Color(0xFFEBEBEF),
-        surfaceContainerHigh = Color(0xFFE5E5EA),
-        surfaceContainerHighest = Color(0xFFDCDCE0),
-        outline = Color(0xFFC7C7CC),
-        outlineVariant = Color(0xFFE0E0E5),
-        error = Color(0xFFFF3B30),
-        surfaceTint = Color.Black,
-    )
-}
+/** FT-music's olive-black and soft-lime surface tokens; accents remain user- or artwork-controlled. */
+private fun ColorScheme.withFtMusicSurfaces(dark: Boolean): ColorScheme = if (dark) copy(
+    background = Color(0xFF0B1008),
+    surface = Color(0xFF151D10),
+    surfaceVariant = Color(0xFF1F2A17),
+    surfaceContainerLowest = Color(0xFF0B1008),
+    surfaceContainerLow = Color(0xFF151D10),
+    surfaceContainer = Color(0xFF1F2A17),
+    surfaceContainerHigh = Color(0xFF2B3A20),
+    surfaceContainerHighest = Color(0xFF41552C),
+    onSurface = Color(0xFFF5F9EE),
+    onBackground = Color(0xFFF5F9EE),
+    onSurfaceVariant = Color(0xFFB8C7A6),
+    outline = Color(0xFF41552C),
+    outlineVariant = Color(0xFF2B3A20),
+) else copy(
+    background = Color(0xFFF7FAF2),
+    surface = Color(0xFFFFFFFF),
+    surfaceVariant = Color(0xFFEEF4E7),
+    surfaceContainerLowest = Color(0xFFFFFFFF),
+    surfaceContainerLow = Color(0xFFF7FAF2),
+    surfaceContainer = Color(0xFFEEF4E7),
+    surfaceContainerHigh = Color(0xFFE3EBD9),
+    surfaceContainerHighest = Color(0xFFC7D6B6),
+    onSurface = Color(0xFF1D2916),
+    onBackground = Color(0xFF1D2916),
+    onSurfaceVariant = Color(0xFF58674D),
+    outline = Color(0xFFAEBF9D),
+    outlineVariant = Color(0xFFE3EBD9),
+)
 
 /**
  * The player's own dark scheme, seeded from the cover as on the phone, so it

@@ -1032,6 +1032,10 @@ object AppSettings {
 }
 
 
+/** First-run device check: slower hardware starts in Lite mode and avoids a high-refresh request. */
+fun deviceLiteModeChecked(ui: InterfaceSettings, slow: Boolean): InterfaceSettings =
+    (if (slow) liteModeApplied(ui, true).copy(highRefreshRate = false) else ui).copy(liteChecked = true)
+
 
 /** [ui] as Lite mode sets it ([on]) or as it's set without it. */
 fun liteModeApplied(ui: InterfaceSettings, on: Boolean): InterfaceSettings {

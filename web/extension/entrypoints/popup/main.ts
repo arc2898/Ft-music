@@ -7,7 +7,6 @@ import {
   type BridgeResponse,
   type ParamsOf,
   type ResultOf,
-  type DiscordState,
   type SpotifyAuthState,
   type YtAuthState,
 } from '@opentune/shared/bridge';
@@ -135,47 +134,16 @@ function spotifyRow(state: SpotifyAuthState | null): HTMLLIElement {
   return row;
 }
 
-/** Discord: connect on the extension's own page; presence itself is switched on in the web player. */
-function discordRow(state: DiscordState | null): HTMLLIElement | null {
-  if (state && !state.available) return null;
-  if (!state) return simpleRow('Discord', 'Checking…');
-  const row = el('li', 'row account');
-  const who = el('span', 'who');
-  let action: HTMLElement;
-  if (!state.connected || !state.user) {
-    who.append(el('span', 'title', 'Discord'), el('span', 'detail', 'Not connected'));
-    action = button('Connect', () => void call('discord.connect', {}).then(() => window.close()));
-  } else {
-    const detail =
-      state.gateway === 'ready'
-        ? 'Showing what you play'
-        : state.gateway === 'connecting'
-          ? 'Connecting…'
-          : state.gateway === 'error'
-            ? (state.problem ?? 'Couldn’t connect')
-            : state.enabled
-              ? 'On, waiting for a song'
-              : 'Presence off';
-    who.append(el('span', 'title', state.user.name), el('span', 'detail', detail));
-    action = button('Disconnect', () => void call('discord.disconnect', {}).then(setDiscord), 'Forget this Discord account.');
-  }
-  row.append(avatarOf(state.user?.avatarUrl), who, action);
-  return row;
-}
-
 const list = document.getElementById('integrations')!;
 let youtubeState: YtAuthState | null = null;
 let spotifyState: SpotifyAuthState | null = null;
-let discordStateNow: DiscordState | null = null;
 
 function render(): void {
   const youtube = youtubeRow(youtubeState, setYoutube) as HTMLLIElement & { problemRow?: HTMLLIElement };
-  const discord = discordRow(discordStateNow);
   list.replaceChildren(
     youtube,
     ...(youtube.problemRow ? [youtube.problemRow] : []),
     spotifyRow(spotifyState),
-    ...(discord ? [discord] : []),
   );
 }
 
@@ -187,11 +155,6 @@ function setSpotify(state: SpotifyAuthState): void {
   spotifyState = state;
   render();
 }
-function setDiscord(state: DiscordState): void {
-  discordStateNow = state;
-  render();
-}
-
 document.getElementById('version')!.textContent = `v${browser.runtime.getManifest().version}`;
 const site = document.getElementById('site') as HTMLAnchorElement;
 site.href = browser.runtime.getManifest().homepage_url ?? 'https://justshivv.github.io/Opentune/player/';
@@ -201,7 +164,6 @@ call('yt.authState', {})
   .then(setYoutube)
   .catch(() => list.replaceChildren(simpleRow('YouTube Music', 'Couldn’t read the session')));
 call('spotify.authState', {}).then(setSpotify).catch(() => undefined);
-call('discord.state', {}).then(setDiscord).catch(() => undefined);
 
 
 mountUpdates(document.getElementById("updates")!);

@@ -4,6 +4,7 @@ import com.opentune.data.settings.AutomixPerformance
 import com.opentune.data.settings.InterfaceSettings
 import com.opentune.data.settings.PerformanceProfile
 import com.opentune.data.settings.PlaybackSettings
+import com.opentune.data.settings.deviceLiteModeChecked
 import com.opentune.data.settings.performanceApplied
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -34,6 +35,21 @@ class PerformanceProfileTest {
         assertFalse(u.stillBackdrops)
         assertTrue(u.animatedCovers); assertTrue(u.movingCover); assertTrue(u.blurLyrics)
         assertEquals(AutomixPerformance.PERFORMANCE, p.automixPerformance)
+    }
+
+    @Test fun slowDeviceStartsLiteAndDoesNotRequestHighRefresh() {
+        val u = deviceLiteModeChecked(InterfaceSettings(), slow = true)
+        assertTrue(u.liteChecked)
+        assertTrue(u.liteMode)
+        assertTrue(u.reduceBlur)
+        assertFalse(u.highRefreshRate)
+    }
+
+    @Test fun capableDeviceOnlyRecordsThatTheCheckRan() {
+        val u = deviceLiteModeChecked(InterfaceSettings().copy(highRefreshRate = false), slow = false)
+        assertTrue(u.liteChecked)
+        assertFalse(u.liteMode)
+        assertFalse(u.highRefreshRate)
     }
 
     @Test fun balancedSitsBetween() {

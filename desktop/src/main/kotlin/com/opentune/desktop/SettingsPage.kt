@@ -368,12 +368,14 @@ private fun AppearanceSection() {
                 )
             }
         }
+        Choices("Palette style", com.opentune.data.settings.PaletteStyleOption.entries, theme.paletteStyle, { it.label }) { v -> AppSettings.updateTheme { it.copy(paletteStyle = v) } }
         Choices("Font", com.opentune.data.settings.AppFont.entries.filter { it != com.opentune.data.settings.AppFont.CUSTOM }, theme.font, { it.label }) { v -> AppSettings.updateTheme { it.copy(font = v) } }
         Choices("Text weight", com.opentune.data.settings.TextWeight.entries, theme.textWeight, { it.label }) { v -> AppSettings.updateTheme { it.copy(textWeight = v) } }
         SwitchRow("Blur effects", "Frosted glass on the player, the bars and the search box, blurring what scrolls under them", !ui.reduceBlur) { on -> AppSettings.updateUi { it.copy(reduceBlur = !on) } }
         if (!ui.reduceBlur) Choices("Glass", com.opentune.data.settings.GlassStyle.entries.filter { it != com.opentune.data.settings.GlassStyle.LIQUID }, ui.glassStyle, { it.label }) { v -> AppSettings.updateUi { it.copy(glassStyle = v) } }
         SwitchRow("Smooth motion", "Pages glide in, covers lift under the pointer, rows rise into place", !ui.reduceAnimation) { on -> AppSettings.updateUi { it.copy(reduceAnimation = !on) } }
-        SwitchRow("Colour from the song", "A soft wash of the playing cover's colour behind the pages", theme.colorFromArtwork) { on -> AppSettings.updateTheme { it.copy(colorFromArtwork = on) } }
+        SwitchRow("Colour from the song", "Tint the app accents from the playing cover, with a soft backdrop wash", theme.colorFromArtwork) { on -> AppSettings.updateTheme { it.copy(colorFromArtwork = on) } }
+        SwitchRow("Pure black surfaces", "Use true black instead of olive surfaces in dark mode, for OLED displays", theme.pureBlack) { on -> AppSettings.updateTheme { it.copy(pureBlack = on) } }
         SwitchRow("Artist signatures (beta)", "An artist's handwritten signature over their photo, in place of their name, when there's one", ui.artistSignatures) { on ->
             AppSettings.updateUi { it.copy(artistSignatures = on) }
         }

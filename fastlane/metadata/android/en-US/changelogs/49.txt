@@ -1,0 +1,4 @@
+• Automatically enable Lite mode on older or low-memory Android devices to reduce rendering load.
+• Avoid Daylist cover blur in Lite mode or when reduced blur is enabled.
+• Remove Discord connect prompts and presence controls from the web player and browser extension.
+• Refresh FT-music desktop branding and icons.

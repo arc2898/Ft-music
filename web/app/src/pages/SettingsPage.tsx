@@ -2,14 +2,13 @@ import { ArrowUpRight, AudioLines, ChevronRight, Info, Mic2, MonitorSmartphone, 
 import { Suspense, useEffect, useRef, useState, type ComponentType, type ReactNode } from 'react';
 import { lazyRecovering } from '@/lib/staleBuild';
 import { MdOutlineExtension } from 'react-icons/md';
-import { SiApplemusic, SiDiscord, SiGithub, SiSpotify, SiYoutubemusic } from 'react-icons/si';
+import { SiApplemusic, SiGithub, SiSpotify, SiYoutubemusic } from 'react-icons/si';
 import { PageHeader } from '@/components/PageHeader';
 import { PrefetchLink } from '@/components/PrefetchLink';
 import { LogoMark } from '@/components/icons/LogoMark';
 import { config } from '@/config';
 import { useRemoteConfig } from '@/config/remote';
 import { useAddons } from '@/addons/client';
-import { useDiscord } from '@/extension/useDiscord';
 import { useExtension } from '@/extension/useExtension';
 import { useYtAuth } from '@/extension/useYtAuth';
 import { useRoom } from '@/together/room';
@@ -172,7 +171,7 @@ function ExtensionCard() {
         <p className="type-body-tall text-secondary">
           {present
             ? `Version ${extension.extension.info.version} · YouTube Music: ${youtubeText(yt)}`
-            : 'Install the extension to play YouTube Music, sign in, and use Spotify and Discord.'}
+            : 'Install the extension to play YouTube Music, sign in, and use Spotify.'}
         </p>
       </div>
       <PrefetchLink to="/extension" className={present ? 'ot-set-hero-button ot-quiet' : 'ot-set-hero-button'}>
@@ -191,7 +190,6 @@ export default function SettingsPage() {
   const links = useRemoteConfig((s) => s.config.data.links);
   const extension = useExtension();
   const yt = useYtAuth();
-  const discord = useDiscord();
   const room = useRoom((s) => s.view);
   const connectView = useConnect((s) => s.view);
   const autoplay = usePlayer((s) => s.autoplay);
@@ -205,15 +203,6 @@ export default function SettingsPage() {
   const sourcesText = [sources ? `${sources} add-on${sources === 1 ? '' : 's'}` : 'No add-ons', jioSaavn ? 'JioSaavn' : null].filter(Boolean).join(' · ');
   const present = extension.state === 'present';
   const current = useCurrentSection();
-  const discordText = !present
-    ? 'Needs the extension'
-    : discord.state === 'ready' && discord.discord.connected
-      ? discord.discord.enabled
-        ? 'On'
-        : 'Off'
-      : discord.state === 'ready' && discord.discord.available
-        ? 'Not connected'
-        : 'Update the extension';
 
   return (
     <div className="ot-settings">
@@ -285,7 +274,6 @@ export default function SettingsPage() {
                 <span className={settingsUi.integrationName}>Spotify</span>
                 {present ? <SpotifyIntegration /> : <span className={settingsUi.value}>Needs the extension</span>}
               </div>
-              <LinkRow to="/settings/discord" icon={<Glyph Icon={SiDiscord} color="#5865f2" />} title="Discord" value={discordText} />
               <LinkRow
                 to="/extension"
                 icon={<Glyph Icon={MdOutlineExtension} color="#636366" />}
@@ -346,7 +334,6 @@ export default function SettingsPage() {
               <ExternalRow href={links.tv} icon={<Glyph Icon={Tv} color="#3478f6" />} title="OpenTune on TV" />
               <ExternalRow href="https://justshivv.github.io/Opentune/addons/" icon={<Glyph Icon={Wrench} color="#e5483a" />} title="Build an add-on" />
               <ExternalRow href={links.github} icon={<Glyph Icon={SiGithub} color="#24292f" />} title="Source code" value="GitHub" />
-              <ExternalRow href={links.discord} icon={<Glyph Icon={SiDiscord} color="#5865f2" />} title="Community" value="Discord" />
             </section>
             <p className={settingsUi.footer}>OpenTune is free and open source. Report bugs, suggest features and share the add-ons you build.</p>
           </Section>

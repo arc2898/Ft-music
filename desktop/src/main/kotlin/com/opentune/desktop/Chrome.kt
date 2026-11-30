@@ -117,10 +117,7 @@ private val CAPTION_HEIGHT = 40.dp
 
 /** The colour that marks the page showing: the theme's own accent. */
 @Composable
-internal fun railAccent(): Color {
-    val theme by AppSettings.theme.collectAsState()
-    return Color(theme.seedColor)
-}
+internal fun railAccent(): Color = MaterialTheme.colorScheme.primary
 
 // ---- The sidebar -------------------------------------------------------------
 

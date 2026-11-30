@@ -1,6 +1,6 @@
 import { ChevronRight } from 'lucide-react';
 import { useState, type ComponentType } from 'react';
-import { SiDiscord, SiSpotify, SiYoutubemusic } from 'react-icons/si';
+import { SiSpotify, SiYoutubemusic } from 'react-icons/si';
 import type { Capability } from '@opentune/shared/bridge';
 import { PageHeader } from '@/components/PageHeader';
 import { useExtension, type ExtensionStatus } from '@/extension/useExtension';
@@ -8,7 +8,7 @@ import { currentBrowser, downloadsFor, type Browser } from '@/extension/download
 import { useExtensionUpdate, usePublishedExtension } from '@/extension/useExtensionUpdate';
 import { useYtAuth, type YtAuthStatus } from '@/extension/useYtAuth';
 import { PrefetchLink } from '@/components/PrefetchLink';
-import { DiscordIntegration, SpotifyIntegration } from './IntegrationSettings';
+import { SpotifyIntegration } from './IntegrationSettings';
 import { settingsUi } from './settingsStyles';
 
 interface Integration {
@@ -23,7 +23,6 @@ interface Integration {
 const INTEGRATIONS: Integration[] = [
   { name: 'YouTube Music', Icon: SiYoutubemusic, color: '#ff0033', capability: 'yt', ready: 'Playback ready · not signed in' },
   { name: 'Spotify', Icon: SiSpotify, color: '#1ed760', capability: 'spotify', ready: 'Not connected' },
-  { name: 'Discord', Icon: SiDiscord, color: '#5865f2', capability: 'discord', ready: 'Off' },
 ];
 
 /** YouTube Music's row: who requests act as, once the extension reports it. */
@@ -167,8 +166,6 @@ export default function ExtensionPage() {
               <span className={settingsUi.integrationName}>{integration.name}</span>
               {status.state === 'present' && integration.capability === 'spotify' ? (
                 <SpotifyIntegration />
-              ) : status.state === 'present' && integration.capability === 'discord' ? (
-                <DiscordIntegration />
               ) : (
                 <span className={settingsUi.value}>{integrationStatus(status, integration, auth)}</span>
               )}
@@ -182,7 +179,7 @@ export default function ExtensionPage() {
           Sign-ins stay inside the extension: this page only ever sees results, never your cookies or tokens.
         </p>
         <p className={settingsUi.footer}>
-          Spotify Canvas, Discord presence and Listen Together are in{' '}
+          Spotify Canvas and Listen Together are in{' '}
           <PrefetchLink to="/settings" className={settingsUi.inlineLink}>
             Settings
           </PrefetchLink>

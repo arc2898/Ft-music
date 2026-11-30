@@ -59,7 +59,7 @@ class MainActivity : ComponentActivity() {
             val info = android.app.ActivityManager.MemoryInfo().also { memory?.getMemoryInfo(it) }
             val slow = android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.Q ||
                 memory?.isLowRamDevice == true || info.totalMem in 1 until LITE_MEMORY_BYTES
-            AppSettings.updateUi { (if (slow) com.opentune.data.settings.liteModeApplied(it, true) else it).copy(liteChecked = true) }
+            AppSettings.updateUi { com.opentune.data.settings.deviceLiteModeChecked(it, slow) }
         }
         setContent {
             val vm: PlayerViewModel = viewModel()

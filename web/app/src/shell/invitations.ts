@@ -1,19 +1,13 @@
-/**
- * The two monthly invitations, as on Android: a GitHub star after five days of
- * use, and the Discord after ten. Each comes at most once every 30 days and
- * never within two weeks of the other, so they take turns. Kept in this
- * browser only; when storage is blocked, nothing is shown.
- */
-export type Invitation = 'star' | 'discord';
+
+/** The GitHub-star invitation: once the listener has used the app for five days. */
+export type Invitation = 'star';
 
 export const GITHUB_URL = 'https://github.com/justshivv/Opentune';
-export const DISCORD_URL = 'https://discord.gg/6udrCVh5n';
 
 const KEY = 'opentune:invitations';
 const DAY = 86_400_000;
 const GAP = 30 * DAY;
-const APART = 14 * DAY;
-const DAYS_BEFORE: Record<Invitation, number> = { star: 5, discord: 10 };
+const DAYS_BEFORE: Record<Invitation, number> = { star: 5 };
 
 interface State {
   lastDay: number;
@@ -46,15 +40,14 @@ export function usedToday(now = Date.now()): void {
 
 export function shouldAsk(state: Pick<State, 'days' | 'asked' | 'never'>, invitation: Invitation, now: number): boolean {
   const asked = state.asked[invitation] ?? 0;
-  const other = Math.max(...Object.values(state.asked), 0);
-  return !state.never[invitation] && state.days >= DAYS_BEFORE[invitation] && now - asked >= GAP && (other === asked || now - other >= APART);
+  return !state.never[invitation] && state.days >= DAYS_BEFORE[invitation] && now - asked >= GAP;
 }
 
-/** The invitation due now, the star first when both are. */
+/** The invitation due now, if any. */
 export function due(now = Date.now()): Invitation | null {
   const state = read();
   if (!state) return null;
-  return (['star', 'discord'] as const).find((invitation) => shouldAsk(state, invitation, now)) ?? null;
+  return (['star'] as const).find((invitation) => shouldAsk(state, invitation, now)) ?? null;
 }
 
 /** Shown (or turned down for good): not asked again for a month, or ever. */
