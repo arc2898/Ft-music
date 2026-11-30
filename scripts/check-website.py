@@ -84,14 +84,15 @@ with sync_playwright() as p:
         page.reload()
         page.wait_for_timeout(300)
         no_overflow(page)
-        page.evaluate('window.scrollTo(0, 1200)')
-        page.wait_for_timeout(100)
-        header = page.locator('.nav').bounding_box()
-        assert header['y'] >= -1 and header['x'] >= -1, header
-        for element in page.locator('.nav a:visible').all():
+        expect(page.get_by_role('heading', level=1)).to_contain_text('Music that feels')
+        expect(page.locator('.topbar .brand')).to_be_visible()
+        expect(page.locator('.topbar .button-small')).to_be_visible()
+        header = page.locator('.topbar-inner').bounding_box()
+        assert header['x'] >= -1 and header['x'] + header['width'] <= width + 1, header
+        for element in page.locator('.topbar nav a:visible, .topbar .button-small:visible').all():
             box = element.bounding_box()
             assert box['x'] >= -1 and box['x'] + box['width'] <= width + 1, box
-            assert box['y'] >= 0 and box['y'] + box['height'] <= header['height'] + 1, box
+            assert box['y'] >= header['y'] - 1 and box['y'] + box['height'] <= header['y'] + header['height'] + 1, box
         assert page.locator('meta[property="og:image"]').get_attribute('content').endswith('/share-card-v3.jpg')
         page.screenshot(path=str(OUT / f'home-{width}.png'))
         page.goto('http://opentune.test/usage/')
