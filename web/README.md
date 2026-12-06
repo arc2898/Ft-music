@@ -2,7 +2,7 @@
 
 This extends an existing GPL-3.0 React player and WXT browser extension, named with its commit in [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md). It reuses that implementation rather than rebuilding the web app. Upstream design/research notes are preserved under `docs/` with their original attribution.
 
-OpenTune changes include branding, GitHub/Discord community links, URL audio add-ons, measured direct-FLAC validation, background quality upgrades, a separate extension identity, and GitHub Pages routing under `/Opentune/player/`. Chrome and Firefox extensions use the same protocol. Google/Spotify session cookies remain inside the extension; the player receives metadata and request results.
+OpenTune changes include branding, GitHub-based project and support links, URL audio add-ons, measured direct-FLAC validation, background quality upgrades, a separate extension identity, and GitHub Pages routing under `/Opentune/player/`. Chrome and Firefox extensions use the same protocol. Google/Spotify session cookies remain inside the extension; the player receives metadata and request results.
 
 ## Build
 
@@ -32,7 +32,7 @@ This browser preview supports **direct FLAC with CORS-enabled media**. Android a
 - Browser playback requires the OpenTune extension. It is not yet published to browser stores; install a preview package in developer mode. Firefox release installation requires Mozilla signing; temporary loading is suitable for testing.
 - Native phone-to-TV QR sign-in is implemented in the Android app, using encrypted local-network pairing. It is not a web OAuth substitute and is not available in the JavaFX desktop or Wear UI.
 - Android uses Nostr rooms; the inherited browser room protocol is different. Browser rooms require a separately configured compatible server. No upstream public server is silently selected, and cross-platform room interoperability is not claimed.
-- Discord community links work normally. Upstream optional Discord account automation is disabled by default at build time.
+- GitHub Issues is the support and feedback channel for the FT-music fork.
 - Android-only visual customisations and device-output controls are not all represented in this browser preview.
 
 See [the addon author guide](../docs/audio-addons.md) and [the starter](../examples/audio-addon/README.md).

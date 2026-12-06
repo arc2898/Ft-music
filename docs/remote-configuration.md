@@ -26,7 +26,7 @@ The server accepts only these templates:
 | `banners` | Announcements with an HTTPS action | Up to 3; target `android`, `tv`, `web`. No HTML/scripts. |
 | `playlists` | Featured YouTube Music playlist cards | Up to 12; browse ID starts with `VL`. Empty artwork is allowed. |
 | `sources` | Admin add-on catalog, including owner pauses | Up to 20. `null` uses the existing usage-dashboard catalog; `[]` removes admin entries. |
-| `links` | GitHub, Discord, web player and TV information | HTTPS. GitHub and Discord domains are restricted. |
+| `links` | GitHub repository, web player and TV information | HTTPS. The project link must use github.com. |
 | `network` | Future add-on metadata request timeout | 4–20 seconds overall; existing per-read limits still apply. `retries` controls Android's short 429 retries, 0–2. Web retains its existing cooldown behavior. |
 | `communityPrompts` | Existing monthly invitations | Does not erase the listener's dismissal history. |
 
@@ -35,7 +35,7 @@ Native home sections are `speed-dial`, `quick-picks`, `mixes`, `spotify-mixes`, 
 Example banner:
 
 ```json
-[{"id":"community","enabled":true,"title":"Made for music. Built together.","body":"Share your ideas with the community.","action":"Join Discord","url":"https://discord.gg/6udrCVh5n","platforms":["android","tv","web"]}]
+[{"id":"community","enabled":true,"title":"Made for music. Built together.","body":"Share ideas, report issues, and suggest improvements.","action":"Open GitHub Issues","url":"https://github.com/arc2898/Ft-music/issues","platforms":["android","tv","web"]}]
 ```
 
 Example admin catalog:

@@ -10,7 +10,7 @@ The web player extends the existing web application, using the current Android a
 - Compact icon and quality text centered under the seek bar. A FLAC search result does not change the quality label; the active engine must first load that file.
 - Quick picks, a small history shortcut, playlist and Made for you links, varied feed shelves and a refresh action that reloads the home feed.
 - Source toggles and visible drag handles, plus keyboard arrow reordering and explicit Move up/down actions.
-- Existing monthly community invitations and GitHub/Discord links remain in place.
+- GitHub Issues is the support and feedback channel for the FT-music fork.
 
 ## Platform differences
 

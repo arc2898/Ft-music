@@ -9,7 +9,6 @@ FT-music is a community fork of the GPL-3.0 OpenTune music player. The customize
 - Android and Desktop app branding, About text, and package metadata identify FT-music and arc2898.
 - Android includes selectable launcher-icon styles, including circle, diamond, and hexagon.
 - Android downloads are allowed to use mobile data by default; Wi-Fi-only remains available in settings. Existing installs migrate once to this default, and queued downloads are re-enqueued.
-- Discord presence/login and the in-app self-updater/update-lock flow have been removed from the Android app; Discord presence/settings have been removed from Desktop.
 - Android package ID: `com.ftmusic.player.preview`; current preview version: `1.1.1` (code `48`).
 
 The browser player/extension is retained from upstream and is not part of the native-app cleanup described above.
