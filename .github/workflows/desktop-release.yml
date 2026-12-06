@@ -100,7 +100,6 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y rpm
       - name: Installers
         shell: bash
-        env:
         run: ./gradlew --no-daemon ${{ matrix.tasks }} :desktop:createDistributable
       # The packaged app on its own trimmed runtime: FFmpeg, GraalJS and SQLite must load there too.
       - name: Packaged app self-check
