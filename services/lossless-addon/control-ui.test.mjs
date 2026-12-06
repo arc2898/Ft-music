@@ -20,7 +20,7 @@ function dashboard(fetch = async () => { throw new Error('Unexpected request'); 
     FormData: class { constructor(form) { this.values = form.values; } *[Symbol.iterator]() { yield* Object.entries(this.values); } },
   });
   vm.runInContext(source, context);
-  vm.runInContext('data = { sources: null, links: { discord: "https://discord.gg/example" } }', context);
+  vm.runInContext('data = { sources: null, links: { github: "https://github.com/arc2898/Ft-music" } }', context);
   element('timeout').value = '8000'; element('retries').value = '2';
   return { context, element, storage, run: code => vm.runInContext(code, context) };
 }

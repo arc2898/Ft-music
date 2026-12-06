@@ -7,10 +7,28 @@ export const SECTION_IDS = ['speed-dial', 'quick-picks', 'mixes', 'spotify-mixes
 export const defaults = () => ({
   sections: SECTION_IDS.map(id => ({ id, enabled: true, title: '' })),
   banners: [], playlists: [], sources: null,
-  links: { github: 'https://github.com/justshivv/Opentune', discord: 'https://discord.gg/6udrCVh5n', web: 'https://justshivv.github.io/Opentune/player/', tv: 'https://justshivv.github.io/Opentune/' },
+  links: { github: 'https://github.com/arc2898/Ft-music', web: 'https://justshivv.github.io/Opentune/player/', tv: 'https://justshivv.github.io/Opentune/' },
   network: { timeoutMs: 8000, retries: 2 }, communityPrompts: true,
 });
 function requireValue(ok, message) { if (!ok) throw new Error(message); }
+function hasLegacyCommunityReference(value) {
+  if (typeof value !== 'string') return false;
+  if (/discord/i.test(value)) return true;
+  try {
+    const host = new URL(value).hostname.toLowerCase();
+    return ['discord.gg', 'discord.com', 'discordapp.com', 'discordapp.net']
+      .some(domain => host === domain || host.endsWith('.' + domain));
+  } catch { return false; }
+}
+function stripLegacyCommunityLinks(data) {
+  const clean = JSON.parse(JSON.stringify(data));
+  if (clean.links && typeof clean.links === 'object') delete clean.links.discord;
+  if (Array.isArray(clean.banners)) {
+    clean.banners = clean.banners.filter(banner =>
+      !['title', 'body', 'action', 'url'].some(key => hasLegacyCommunityReference(banner?.[key])));
+  }
+  return clean;
+}
 const text = (value, max, name, empty = false) => {
   requireValue(typeof value === 'string' && value.length <= max && (empty || value.trim().length > 0), `Invalid ${name}`);
   return value.trim();
@@ -34,11 +52,16 @@ export function validateConfig(input) {
     return { id: x.id, enabled: enabled(x.enabled), title: text(x.title, 80, 'section title', true) };
   }));
   requireValue(sections.length === SECTION_IDS.length && sections.some(x => x.enabled), 'Include every supported section and enable at least one');
-  const banners = unique(array(input.banners, 3, 'banners').map(x => ({ id: id(x.id), enabled: enabled(x.enabled),
-    title: text(x.title, 100, 'banner title'), body: text(x.body, 300, 'banner text', true),
-    action: text(x.action, 40, 'button label'), url: https(x.url),
-    platforms: array(x.platforms, 3, 'platforms').map(p => { requireValue(['android', 'tv', 'web'].includes(p), 'Invalid platform'); return p; }),
-  })));
+  const banners = unique(array(input.banners, 3, 'banners').map(x => {
+    const title = text(x.title, 100, 'banner title');
+    const body = text(x.body, 300, 'banner text', true);
+    const action = text(x.action, 40, 'button label');
+    const bannerUrl = https(x.url);
+    requireValue(![title, body, action, bannerUrl].some(hasLegacyCommunityReference), 'Legacy Discord references are no longer supported; use GitHub Issues');
+    return { id: id(x.id), enabled: enabled(x.enabled), title, body, action, url: bannerUrl,
+      platforms: array(x.platforms, 3, 'platforms').map(p => { requireValue(['android', 'tv', 'web'].includes(p), 'Invalid platform'); return p; }),
+    };
+  }));
   const playlists = unique(array(input.playlists, 12, 'playlists').map(x => {
     requireValue(/^VL[A-Za-z0-9_-]{8,150}$/.test(x.browseId), 'Playlist browseId must start with VL');
     return { id: id(x.id), title: text(x.title, 100, 'playlist title'), browseId: x.browseId, artwork: x.artwork ? https(x.artwork) : '' };
@@ -46,9 +69,8 @@ export function validateConfig(input) {
   const sources = input.sources === null ? null : unique(array(input.sources, 20, 'sources').map(x => ({
     id: id(x.id), name: text(x.name, 80, 'source name'), url: https(x.url), enabled: enabled(x.enabled),
   })));
-  const links = Object.fromEntries(['github', 'discord', 'web', 'tv'].map(k => [k, https(input.links?.[k])]));
+  const links = Object.fromEntries(['github', 'web', 'tv'].map(k => [k, https(input.links?.[k])]));
   requireValue(new URL(links.github).hostname === 'github.com', 'GitHub link must use github.com');
-  requireValue(['discord.gg', 'discord.com'].includes(new URL(links.discord).hostname), 'Discord link must use discord.gg or discord.com');
   const network = input.network;
   requireValue(Number.isInteger(network?.timeoutMs) && network.timeoutMs >= 4000 && network.timeoutMs <= 20000, 'Timeout must be 4000–20000 ms');
   requireValue(Number.isInteger(network.retries) && network.retries >= 0 && network.retries <= 2, 'Retries must be 0–2');
@@ -68,7 +90,7 @@ export class ConfigStore {
     }
   }
   publicKey() { return { algorithm: 'ES256', publicKey: this.keys.publicKey }; }
-  current() { const row = this.db.prepare('SELECT * FROM configs ORDER BY revision DESC LIMIT 1').get(); return row ? { ...row, data: JSON.parse(row.data) } : { revision: 0, createdAt: 0, data: defaults() }; }
+  current() { const row = this.db.prepare('SELECT * FROM configs ORDER BY revision DESC LIMIT 1').get(); return row ? { ...row, data: stripLegacyCommunityLinks(JSON.parse(row.data)) } : { revision: 0, createdAt: 0, data: defaults() }; }
   history() { return this.db.prepare('SELECT revision,createdAt FROM configs ORDER BY revision DESC LIMIT 20').all(); }
   publish(data, expectedRevision) {
     const clean = validateConfig(data);
@@ -83,7 +105,7 @@ export class ConfigStore {
   rollback(revision, expectedRevision) {
     const row = this.db.prepare('SELECT data FROM configs WHERE revision=?').get(revision);
     requireValue(!!row, 'Revision not found');
-    return this.publish(JSON.parse(row.data), expectedRevision);
+    return this.publish(stripLegacyCommunityLinks(JSON.parse(row.data)), expectedRevision);
   }
   envelope(now = Date.now()) {
     const current = this.current();
@@ -161,7 +183,7 @@ export function createControl(store, env = process.env) {
     } catch (e) {
       // Only our validation messages, never database internals or signed source URLs.
       const message = String(e.message);
-      const safe = /^(Invalid |Use a public|Unknown configuration|Unsupported home|An enabled|Duplicate item|Include every|Playlist browseId|GitHub link|Discord link|Timeout must|Retries must|Configuration changed|Revision not found)/.test(message);
+      const safe = /^(Invalid |Use a public|Unknown configuration|Unsupported home|An enabled|Duplicate item|Include every|Playlist browseId|GitHub link|Legacy Discord|Timeout must|Retries must|Configuration changed|Revision not found)/.test(message);
       return json({ error: safe ? message : 'Invalid request' }, message.startsWith('Configuration changed') ? 409 : 400);
     }
   };

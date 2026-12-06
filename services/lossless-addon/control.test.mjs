@@ -19,6 +19,27 @@ test('only supported, bounded settings can be published', () => {
     assert.throws(() => validateConfig({ ...defaults(), ...change }));
   }
 });
+test('legacy Discord configuration is removed from current and rollback publications', () => {
+  const f = fixture();
+  try {
+    const legacy = defaults();
+    legacy.links.discord = 'https://discord.gg/old-invite';
+    legacy.banners = [{
+      id: 'old-community', enabled: true, title: 'Community', body: 'Join us',
+      action: 'Join Discord', url: 'https://discord.gg/old-invite', platforms: ['android'],
+    }];
+    f.store.db.prepare('INSERT INTO configs(createdAt,data) VALUES(?,?)').run(Date.now(), JSON.stringify(legacy));
+    const current = f.store.current();
+    assert.equal(Object.hasOwn(current.data.links, 'discord'), false);
+    assert.deepEqual(current.data.banners, []);
+    const payload = JSON.parse(Buffer.from(f.store.envelope().payload, 'base64url'));
+    assert.equal(Object.hasOwn(payload.data.links, 'discord'), false);
+    assert.deepEqual(payload.data.banners, []);
+    assert.equal(f.store.rollback(current.revision, current.revision).data.banners.length, 0);
+    assert.equal(Object.hasOwn(f.store.current().data.links, 'discord'), false);
+  } finally { f.close(); }
+});
+
 test('publish, conflict, rollback, signature and restart retain a monotonic history', () => {
   const f = fixture();
   try {
