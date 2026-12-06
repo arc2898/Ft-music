@@ -146,23 +146,34 @@ class MovingCovers internal constructor(private val rtl: Boolean, private val sc
     }
 
     private var quiet: Job? = null
+    // Updated with a plain timestamp on every scroll callback. The quiet-period
+    // job is reused for the whole gesture instead of being cancelled and
+    // recreated at display-frame frequency.
+    private var lastScrollAt = 0L
 
     val scrollWatch = object : NestedScrollConnection {
         override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
             if (available == Offset.Zero) return Offset.Zero
             if (!nestedScrolling) nestedScrolling = true
-            // Drags and flings report every frame. A fling stopped by a tap
-            // never reports its end, so a short quiet spell counts as one.
-            quiet?.cancel()
-            quiet = scope.launch {
-                delay(QUIET_MS)
-                nestedScrolling = false
+            lastScrollAt = android.os.SystemClock.uptimeMillis()
+            if (quiet?.isActive != true) {
+                quiet = scope.launch {
+                    while (true) {
+                        delay(QUIET_POLL_MS)
+                        if (android.os.SystemClock.uptimeMillis() - lastScrollAt >= QUIET_MS) {
+                            nestedScrolling = false
+                            quiet = null
+                            break
+                        }
+                    }
+                }
             }
             return Offset.Zero
         }
 
         override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity {
             quiet?.cancel()
+            quiet = null
             nestedScrolling = false
             return Velocity.Zero
         }
@@ -170,6 +181,7 @@ class MovingCovers internal constructor(private val rtl: Boolean, private val sc
 
     private companion object {
         const val QUIET_MS = 250L
+        const val QUIET_POLL_MS = 75L
     }
 }
 

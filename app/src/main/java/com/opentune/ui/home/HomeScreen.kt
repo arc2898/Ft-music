@@ -161,11 +161,16 @@ fun HomeScreen(
     // Not saved with the page: a page opened from inside it (an artist, from a
     // song's menu) is left with one back press, not one that brings the list up again.
     var historyOpen by remember { mutableStateOf(false) }
-    val first = (state as? UiState.Success<List<HomeShelf>>)?.data?.let { hidden.shelves(ContentFilter.shelves(it, hideExplicit)) }.orEmpty()
-    val allShelves = first + more
-    val feed = remember(first, more) {
+    val first = remember(state, hidden, hideExplicit) {
+        (state as? UiState.Success<List<HomeShelf>>)?.data
+            ?.let { hidden.shelves(ContentFilter.shelves(it, hideExplicit)) }
+            .orEmpty()
+    }
+    val allShelves = remember(first, more) { first + more }
+    val feed = remember(first, allShelves) {
         val firstPage = arrangeHomeShelves(first)
-        arrangeHomeShelves(allShelves).copy(quickPicks = firstPage.quickPicks ?: arrangeHomeShelves(allShelves).quickPicks)
+        val allPage = arrangeHomeShelves(allShelves)
+        allPage.copy(quickPicks = firstPage.quickPicks ?: allPage.quickPicks)
     }
     // YouTube Music's own Speed dial when it sends one (signed in), else the songs
     // played most on this phone, with what's hidden or filtered left out.
