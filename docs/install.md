@@ -1,10 +1,10 @@
-# Installing OpenTune
+# Installing FT-music
 
 How to get OpenTune onto each kind of device. Back to the [README](../README.md).
 
 ## Android phones and tablets
 
-1. Open the [latest release](https://github.com/justshivv/Opentune/releases/latest)
+1. Open the [latest release](https://github.com/arc2898/Ft-music/releases/latest)
    and download the APK for your phone. `arm64-v8a` fits almost every phone
    from the last several years; `universal` runs on anything.
 2. Open the file and allow your browser or file manager to install apps
@@ -13,6 +13,19 @@ How to get OpenTune onto each kind of device. Back to the [README](../README.md)
    and can update itself from Settings.
 
 Each release lists SHA-256 checksums of its APKs in `SHA256SUMS.txt`.
+
+## Windows 10 and Windows 11 (64-bit)
+
+The desktop release supports **64-bit x86-64 Windows**. It does not support 32-bit x86 Windows.
+
+Open the [latest FT-music release](https://github.com/arc2898/Ft-music/releases/latest). Windows downloads are:
+
+- `FT-music-<version>-windows-x64-setup.exe` — standard setup program.
+- `FT-music-<version>-windows-x64.msi` — Windows Installer package.
+- `FT-music-<version>-windows-x64-portable.zip` — portable app folder; extract it and run `FT-music.exe`.
+
+Use either the setup program or MSI to install the app. The portable ZIP does not install anything or create an uninstall entry. Windows 11 can use its native Mica/Acrylic window materials where available; Windows 10 uses the regular window background and frame.
+
 
 ## iPhone and iPad
 

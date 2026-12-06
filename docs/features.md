@@ -178,8 +178,9 @@ Everything OpenTune does, in detail. The short version is in the [README](../REA
   needed. Search by voice or keyboard, play your liked and recent songs on
   the watch, skip, like, see what's up next, and turn the crown for volume.
   It asks for headphones rather than playing from the watch's speaker.
-- **Desktop (early).** A Windows, macOS and Linux app (`desktop/`, run it
-  with `./gradlew :desktop:run`; CI builds an MSI, DMG and DEB). It has
+- **Desktop (early).** A Windows 10/11 x64, macOS and Linux app (`desktop/`,
+  run it with `./gradlew :desktop:run`; Windows releases include MSI, setup EXE
+  and portable ZIP packages, while CI builds DMG, DEB and RPM packages). It has
   Home (moods and genres, a speed dial and daily mixes made from what you
   play there, quick picks, then YouTube Music's rows page after page, new
   releases and the charts), a Library with your year so far, shortcuts, your
