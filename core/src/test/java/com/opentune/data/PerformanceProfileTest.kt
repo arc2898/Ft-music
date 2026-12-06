@@ -37,12 +37,16 @@ class PerformanceProfileTest {
         assertEquals(AutomixPerformance.PERFORMANCE, p.automixPerformance)
     }
 
-    @Test fun slowDeviceStartsLiteAndDoesNotRequestHighRefresh() {
-        val u = deviceLiteModeChecked(InterfaceSettings(), slow = true)
-        assertTrue(u.liteChecked)
-        assertTrue(u.liteMode)
-        assertTrue(u.reduceBlur)
-        assertFalse(u.highRefreshRate)
+    @Test fun slowDeviceStartsLiteAndKeepsTheRefreshRatePreference() {
+        val highRefresh = deviceLiteModeChecked(InterfaceSettings(), slow = true)
+        assertTrue(highRefresh.liteChecked)
+        assertTrue(highRefresh.liteMode)
+        assertTrue(highRefresh.reduceBlur)
+        assertTrue(highRefresh.highRefreshRate)
+
+        val standardRefresh = deviceLiteModeChecked(InterfaceSettings().copy(highRefreshRate = false), slow = true)
+        assertTrue(standardRefresh.liteMode)
+        assertFalse(standardRefresh.highRefreshRate)
     }
 
     @Test fun capableDeviceOnlyRecordsThatTheCheckRan() {
