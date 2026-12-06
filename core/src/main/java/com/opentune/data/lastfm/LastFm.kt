@@ -79,8 +79,8 @@ object LastFm {
     suspend fun signIn(username: String, password: String): Result<Unit> = kotlinx.coroutines.withContext(Dispatchers.IO) {
         try {
             check(canSignIn) { "Add your Last.fm application API key and shared secret first." }
-            val applicationKey = this.apiKey
-            val applicationSecret = this.secret
+            val applicationKey = this@LastFm.apiKey
+            val applicationSecret = this@LastFm.secret
             val response = call(
                 mapOf("method" to "auth.getMobileSession", "username" to username, "password" to password),
                 applicationKey, applicationSecret, session = null,
