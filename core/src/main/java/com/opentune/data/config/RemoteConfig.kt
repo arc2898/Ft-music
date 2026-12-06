@@ -68,7 +68,19 @@ object RemoteConfigProtocol {
             val b = bannersArray.getJSONObject(i); if (!b.getBoolean("enabled")) return@mapNotNull null
             val platforms = b.getJSONArray("platforms"); require(platforms.length() <= 3)
             val targets = (0 until platforms.length()).map { platforms.getString(it) }.toSet(); require(targets.all { it in setOf("android", "tv", "web") })
-            RemoteBanner(string(b, "id", 64), string(b, "title", 100), string(b, "body", 300, true), string(b, "action", 40), url(b.getString("url")), targets)
+            val title = string(b, "title", 100)
+            val body = string(b, "body", 300, true)
+            val action = string(b, "action", 40)
+            val targetUrl = url(b.getString("url"))
+            val host = com.opentune.data.addons.AddonProtocol.url(targetUrl).host.orEmpty().lowercase()
+            val blockedHost = listOf("discord.gg", "discord.com", "discordapp.com", "discordapp.net")
+                .any { host == it || host.endsWith(".$it") }
+            // Signed configurations from older server revisions can still contain Discord invitations.
+            // Drop those banners without rejecting the rest of an otherwise valid configuration.
+            if (blockedHost || listOf(title, body, action, targetUrl).any { it.contains("discord", ignoreCase = true) }) {
+                return@mapNotNull null
+            }
+            RemoteBanner(string(b, "id", 64), title, body, action, targetUrl, targets)
         }
         val playlistsArray = data.getJSONArray("playlists"); require(playlistsArray.length() <= 12)
         val playlists = (0 until playlistsArray.length()).map { i -> playlistsArray.getJSONObject(i).let {
