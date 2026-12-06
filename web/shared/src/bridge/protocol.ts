@@ -16,7 +16,7 @@ export const BRIDGE_CHANNEL = 'opentune-bridge';
 export const EVENTS_PORT = 'opentune-events';
 
 /** What the installed extension can do; `ping` reports it. */
-export type Capability = 'yt' | 'yt.auth' | 'yt.stats' | 'addon' | 'lyrics' | 'spotify' | 'discord';
+export type Capability = 'yt' | 'yt.auth' | 'yt.stats' | 'addon' | 'lyrics' | 'spotify';
 
 export type BrowserFamily = 'chromium' | 'firefox';
 
@@ -118,51 +118,11 @@ export interface SpotifyPage<T> {
   raw: number;
 }
 
-/** Discord rich presence (prompt §7.2), when the build includes it. */
-export interface DiscordState {
-  /** This build can publish a presence at all (the DISCORD_PRESENCE flag). */
-  available: boolean;
-  /** An account is connected (its token is held by the extension). */
-  connected: boolean;
-  /** The user turned presence on. */
-  enabled: boolean;
-  user: { name: string; username: string; avatarUrl: string | null } | null;
-  gateway: 'off' | 'connecting' | 'ready' | 'error';
-  problem: string | null;
-}
-
-/** What the card shows, and how (DiscordRPC.updateSong's options). */
-export interface DiscordPresenceOptions {
-  activityType: 'listening' | 'playing' | 'watching' | 'competing';
-  /** Discord status while listening. */
-  status: 'online' | 'idle' | 'dnd' | 'invisible';
-  /** Lead with the song title rather than the artist in member lists. */
-  useDetails: boolean;
-  /** Replaces "OpenTune" after "Listening to"; empty keeps it. */
-  activityName: string;
-  button1Text: string;
-  button1Visible: boolean;
-  button2Text: string;
-  button2Visible: boolean;
-}
-
-/** The track being played, as the page reports it. */
-export interface DiscordNowPlaying {
-  videoId: string;
-  title: string;
-  artist: string;
-  album: string | null;
-  artworkUrl: string | null;
-  positionMs: number;
-  durationMs: number;
-  playbackRate: number;
-}
-
 /** Pushed by the extension over the event channel (`Bridge.subscribe`). */
 export type BridgeEvent =
   | { event: 'yt.authState'; data: YtAuthState }
   | { event: 'spotify.authState'; data: SpotifyAuthState }
-  | { event: 'discord.state'; data: DiscordState };
+;
 
 /** A signed-in request is the same exchange with `auth` set; the extension adds the session. */
 export interface YtFetchParams extends HttpRequest {
@@ -216,17 +176,6 @@ export interface BridgeMethods {
   'spotify.searchTracks': { params: { query: string }; result: SpotifyTrack[] };
   /** The track's looping canvas video, or null when it has none. */
   'spotify.canvas': { params: { trackId: string }; result: { url: string | null } };
-  'discord.state': { params: Record<string, never>; result: DiscordState };
-  /** Opens the extension's page that connects an account (asks for discord.com, reads the token there). */
-  'discord.connect': { params: Record<string, never>; result: Record<string, never> };
-  /** Forgets the account and closes the gateway. */
-  'discord.disconnect': { params: Record<string, never>; result: DiscordState };
-  'discord.setEnabled': { params: { enabled: boolean }; result: DiscordState };
-  /** Publishes the playing track; null clears the card (a pause, or the player emptied). */
-  'discord.presence': {
-    params: { track: DiscordNowPlaying | null; options: DiscordPresenceOptions };
-    result: Record<string, never>;
-  };
 }
 
 export type BridgeMethod = keyof BridgeMethods;

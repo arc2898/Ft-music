@@ -6,13 +6,13 @@ export type ConfigData = {
   banners: { id: string; enabled: boolean; title: string; body: string; action: string; url: string; platforms: string[] }[];
   playlists: { id: string; title: string; browseId: string; artwork: string }[];
   sources: { id: string; name: string; url: string; enabled: boolean }[] | null;
-  links: { github: string; discord: string; web: string; tv: string };
+  links: { github: string; web: string; tv: string };
   network: { timeoutMs: number; retries: number }; communityPrompts: boolean;
 };
 export type AppConfig = { revision: number; expiresAt: number; data: ConfigData };
 export const defaults = (): AppConfig => ({ revision: 0, expiresAt: Infinity, data: {
   sections: sectionIds.map(id => ({ id, enabled: true, title: '' })), banners: [], playlists: [], sources: null,
-  links: { github: 'https://github.com/justshivv/Opentune', discord: 'https://discord.gg/6udrCVh5n', web: 'https://justshivv.github.io/Opentune/player/', tv: 'https://justshivv.github.io/Opentune/' },
+  links: { github: 'https://github.com/arc2898/Ft-music', web: 'https://justshivv.github.io/Opentune/player/', tv: 'https://justshivv.github.io/Opentune/' },
   network: { timeoutMs: 8000, retries: 2 }, communityPrompts: true,
 } });
 function check(value: unknown): asserts value { if (!value) throw new Error('Invalid configuration'); }
@@ -30,10 +30,10 @@ export function validateData(value: unknown): ConfigData {
   for (const p of d.playlists) { text(p.title, 100); check(typeof p.browseId === 'string' && /^VL[A-Za-z0-9_-]{8,150}$/.test(p.browseId)); text(p.artwork, 2048, true); if (p.artwork) url(p.artwork); }
   if (d.sources !== null) { list(d.sources, 20); ids(d.sources); for (const s of d.sources) { text(s.name, 80); url(s.url); check(typeof s.enabled === 'boolean'); } }
   check(d.links && typeof d.links === 'object'); const links = d.links as Record<string, unknown>;
-  check(url(links.github).hostname === 'github.com' && ['discord.gg', 'discord.com'].includes(url(links.discord).hostname)); url(links.web); url(links.tv);
+  check(url(links.github).hostname === 'github.com'); url(links.web); url(links.tv);
   check(d.network && typeof d.network === 'object'); const n = d.network as Record<string, unknown>;
   check(Number.isInteger(n.timeoutMs) && Number(n.timeoutMs) >= 4000 && Number(n.timeoutMs) <= 20000 && Number.isInteger(n.retries) && Number(n.retries) >= 0 && Number(n.retries) <= 2 && typeof d.communityPrompts === 'boolean');
-  return d as ConfigData;
+  return { ...d, links: { github: url(links.github).toString(), web: url(links.web).toString(), tv: url(links.tv).toString() } } as ConfigData;
 }
 function decode(value: string): Uint8Array<ArrayBuffer> { return Uint8Array.from(atob(value.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0)); }
 export async function verifyConfig(envelope: string, publicKey: string, minimumRevision = 0, now = Date.now()): Promise<AppConfig> {

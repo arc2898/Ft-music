@@ -11,7 +11,6 @@ import {
   type BridgeResponse,
   type Capability,
 } from '@opentune/shared/bridge';
-import * as discord from '../lib/discord';
 import { grantedOrigins, lyricsFetch, requestOrigins } from '../lib/lyricsFetch';
 import { installRules } from '../lib/rules';
 import { authState, invalidateAccounts, isSessionCookie, selectChannel, setConnected } from '../lib/ytAuth';
@@ -24,8 +23,8 @@ declare const __SITE_ORIGINS__: string[];
 const ALLOWED_ORIGINS = new Set(__SITE_ORIGINS__);
 const OWN_ORIGIN = new URL(browser.runtime.getURL('/')).origin;
 
-/** Grows as each phase lands its methods; Discord only in builds that include it. */
-const CAPABILITIES: Capability[] = ['addon', 'yt', 'yt.auth', 'yt.stats', 'lyrics', 'spotify', ...(discord.AVAILABLE ? (['discord'] as const) : [])];
+/** Capabilities exposed by this extension build. */
+const CAPABILITIES: Capability[] = ['addon', 'yt', 'yt.auth', 'yt.stats', 'lyrics', 'spotify'];
 
 function originOf(sender: Browser.runtime.MessageSender): string | null {
   if (sender.origin) return sender.origin;
@@ -139,24 +138,6 @@ async function handle(request: BridgeRequest): Promise<BridgeResponse> {
         return okResponse<'spotify.canvas'>(request.id, {
           url: await spotify.canvas((request as BridgeRequest<'spotify.canvas'>).params.trackId),
         });
-      case 'discord.state':
-        return okResponse<'discord.state'>(request.id, await discord.discordState());
-      case 'discord.connect':
-        if (!discord.AVAILABLE) return errorResponse(request.id, 'unsupported', 'This build of the extension leaves Discord out.');
-        await discord.openConnectPage();
-        return okResponse<'discord.connect'>(request.id, {});
-      case 'discord.disconnect':
-        return okResponse<'discord.disconnect'>(request.id, await discord.disconnect());
-      case 'discord.setEnabled':
-        return okResponse<'discord.setEnabled'>(
-          request.id,
-          await discord.setEnabled((request as BridgeRequest<'discord.setEnabled'>).params.enabled === true),
-        );
-      case 'discord.presence': {
-        const { track, options } = (request as BridgeRequest<'discord.presence'>).params;
-        await discord.setPresence(track, options);
-        return okResponse<'discord.presence'>(request.id, {});
-      }
       default:
         return errorResponse(request.id, 'unsupported', `${request.method} isn't available in this version of the extension.`);
     }
@@ -207,13 +188,8 @@ function acceptPort(port: Browser.runtime.Port): void {
   ports.add(port);
   port.onDisconnect.addListener(() => {
     ports.delete(port);
-    // A hidden tab's port can drop and come back; only a lasting silence means the player is gone.
-    clearTimeout(lastPortTimer);
-    if (!ports.size) lastPortTimer = setTimeout(() => !ports.size && discord.allPagesClosed(), 30_000);
   });
 }
-
-let lastPortTimer: ReturnType<typeof setTimeout> | undefined;
 
 /** A sign-in or sign-out elsewhere in the browser: re-read the accounts and tell the open pages. */
 let cookieTimer: ReturnType<typeof setTimeout> | undefined;
@@ -267,11 +243,5 @@ export default defineBackground(() => {
 
   browser.cookies.onChanged.addListener(onCookieChanged);
 
-  // Discord's account is written by the connect page as well as here.
-  discord.onDiscordState((data) => broadcast({ event: 'discord.state', data }));
-  browser.storage.onChanged.addListener((changes, area) => {
-    if (area !== 'local' || !Object.keys(changes).some((key) => key.startsWith('discord.'))) return;
-    void discord.discordState().then((data) => broadcast({ event: 'discord.state', data }));
-  });
 });
 

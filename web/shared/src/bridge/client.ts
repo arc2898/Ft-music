@@ -27,7 +27,7 @@ export interface Bridge {
   readonly transport: 'external' | 'relay';
   call<M extends BridgeMethod>(method: M, params: ParamsOf<M>, options?: CallOptions): Promise<ResultOf<M>>;
   /**
-   * The extension's pushes (auth changes now, Discord status later). Returns
+   * The extension's authentication-status pushes. Returns
    * the unsubscribe. Delivery is best effort: an MV3 worker that sleeps drops
    * its ports, so callers still re-read state when the tab regains focus.
    */
