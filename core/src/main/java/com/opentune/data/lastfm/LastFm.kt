@@ -79,19 +79,19 @@ object LastFm {
     suspend fun signIn(username: String, password: String): Result<Unit> = kotlinx.coroutines.withContext(Dispatchers.IO) {
         try {
             check(canSignIn) { "Add your Last.fm application API key and shared secret first." }
-            val apiKey = apiKey
-            val secret = secret
+            val applicationKey = this.apiKey
+            val applicationSecret = this.secret
             val response = call(
                 mapOf("method" to "auth.getMobileSession", "username" to username, "password" to password),
-                apiKey, secret, session = null,
+                applicationKey, applicationSecret, session = null,
             )
             val session = response["session"]?.jsonObject ?: error(errorOf(response) ?: "Last.fm didn't return a session")
             val key = session["key"]?.jsonPrimitive?.content ?: error("Last.fm didn't return a session")
             val name = session["name"]?.jsonPrimitive?.content ?: username
             kotlinx.coroutines.currentCoroutineContext().ensureActive()
             prefs?.edit {
-                putString(K_KEY, apiKey)
-                putString(K_SECRET, secret)
+                putString(K_KEY, applicationKey)
+                putString(K_SECRET, applicationSecret)
                 putString(K_SESSION, key)
                 putString(K_USER, name)
             }

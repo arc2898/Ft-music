@@ -77,13 +77,12 @@ object LastFmDesktop {
         _state.value = load()
     }
 
-    val buildHasKeys: Boolean get() = BuildConfig.LASTFM_API_KEY.isNotBlank() && BuildConfig.LASTFM_API_SECRET.isNotBlank()
+    val buildHasKeys: Boolean get() = false
 
-    private fun loginKeys(): Pair<String, String>? = when {
-        buildHasKeys -> BuildConfig.LASTFM_API_KEY to BuildConfig.LASTFM_API_SECRET
-        _state.value.ownKey.isNotBlank() && _state.value.ownSecret.isNotBlank() -> _state.value.ownKey to _state.value.ownSecret
-        else -> null
-    }
+    private fun loginKeys(): Pair<String, String>? =
+        _state.value.ownKey.takeIf { it.isNotBlank() }?.let { key ->
+            _state.value.ownSecret.takeIf { it.isNotBlank() }?.let { secret -> key to secret }
+        }
 
     fun setOwnKeys(key: String, secret: String) = update { it.copy(ownKey = key.trim(), ownSecret = secret.trim()) }
     fun setScrobbling(on: Boolean) = update { it.copy(scrobbling = on) }
