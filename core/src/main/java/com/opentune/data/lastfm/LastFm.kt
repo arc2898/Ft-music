@@ -28,8 +28,8 @@ import okhttp3.FormBody
 import okhttp3.Request
 
 /** Last.fm mobile authentication exchanges the password once for a private session key.
- * The build supplies OpenTune's application credentials. Existing sessions keep their own
- * signing key pair so an app update never breaks their queued scrobbles.
+ * Listeners supply their own Last.fm application credentials; the shared secret is not
+ * embedded in distributed app builds. Existing sessions keep their signing pair and queue.
  */
 object LastFm {
     private const val API = "https://ws.audioscrobbler.com/2.0/"
@@ -62,16 +62,25 @@ object LastFm {
     val apiKey: String get() = prefs?.getString(K_KEY, null).orEmpty()
     val secret: String get() = prefs?.getString(K_SECRET, null).orEmpty()
 
-    private val bundledLogin: Boolean get() = com.opentune.core.BuildConfig.LASTFM_API_KEY.isNotBlank() && com.opentune.core.BuildConfig.LASTFM_API_SECRET.isNotBlank()
-    private val loginKey: String get() = if (bundledLogin) com.opentune.core.BuildConfig.LASTFM_API_KEY else apiKey
-    private val loginSecret: String get() = if (bundledLogin) com.opentune.core.BuildConfig.LASTFM_API_SECRET else secret
-    val canSignIn: Boolean get() = loginKey.isNotBlank() && loginSecret.isNotBlank()
+    /** Saves the listener's own Last.fm application pair in this app's private preferences. */
+    fun setApiCredentials(key: String, sharedSecret: String) {
+        val cleanKey = key.trim()
+        val cleanSecret = sharedSecret.trim()
+        require(cleanKey.matches(Regex("[a-fA-F0-9]{32}"))) { "Last.fm API key must be 32 hexadecimal characters." }
+        require(cleanSecret.matches(Regex("[a-fA-F0-9]{32}"))) { "Last.fm shared secret must be 32 hexadecimal characters." }
+        prefs?.edit {
+            putString(K_KEY, cleanKey)
+            putString(K_SECRET, cleanSecret)
+        }
+    }
+
+    val canSignIn: Boolean get() = apiKey.isNotBlank() && secret.isNotBlank()
 
     suspend fun signIn(username: String, password: String): Result<Unit> = kotlinx.coroutines.withContext(Dispatchers.IO) {
         try {
-            check(canSignIn) { "Last.fm sign-in isn't available in this build yet." }
-            val apiKey = loginKey
-            val secret = loginSecret
+            check(canSignIn) { "Add your Last.fm application API key and shared secret first." }
+            val apiKey = apiKey
+            val secret = secret
             val response = call(
                 mapOf("method" to "auth.getMobileSession", "username" to username, "password" to password),
                 apiKey, secret, session = null,

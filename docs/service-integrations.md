@@ -2,21 +2,14 @@
 
 ## Last.fm
 
-Listeners sign in using a username and password. The app exchanges those directly
-with Last.fm for a session key and does not store the password. Existing connected
-accounts retain their signing credentials and queued scrobbles across updates.
-
-The build owner must register **OpenTune's own application** at
-https://www.last.fm/api/account/create and configure the repository Actions secrets
-`LASTFM_API_KEY` and `LASTFM_API_SECRET`. The preview and release workflows pass
-these into the Android core module. Local builds accept the same environment names.
-Without a configured application, new sign-in is disabled with an explanation;
-there is no pretend connection and users are not asked to register their own API app.
-
-BitChord supplies application credentials in its code. That does not make Last.fm
-registration optional. OpenTune does not reuse another app's credentials. Credentials
-embedded in mobile binaries can be recovered; Actions secrets keep them out of Git
-and build logs, not out of distributed binaries.
+Listeners sign in using their own Last.fm application API key and shared secret,
+then a username and password. The app exchanges the password directly with Last.fm
+for a session key and does not store the password. The API credentials are kept in
+app-private storage and are not embedded in Android or desktop release binaries.
+Existing connected accounts retain their signing credentials and queued scrobbles
+across updates. New Android sign-ins ask listeners to create a free Last.fm API
+application at https://www.last.fm/api/account/create and enter its key and secret.
+The desktop Settings page already has fields for the same credentials.
 
 ## Browser extension updates
 
