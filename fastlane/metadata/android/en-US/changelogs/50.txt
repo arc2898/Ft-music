@@ -1,0 +1,2 @@
+• Fix Android build config changelog string escaping for robust compilation.
+• Rename all generated release packages and workflow artifacts to FT-music branding.

@@ -14,13 +14,13 @@ android {
         applicationId = "com.ftmusic.player.preview"
         minSdk = 26
         targetSdk = 36
-        versionCode = 49
-        versionName = "1.1.2"
+        versionCode = 50
+        versionName = "1.1.3"
         // This version's store changelog, shown as What's new when a release
         // goes out before the app's own notes for it are written.
         val changelog = rootProject.file("fastlane/metadata/android/en-US/changelogs/$versionCode.txt")
             .takeIf { it.exists() }?.readText().orEmpty().trim()
-        buildConfigField("String", "CHANGELOG", "\"" + changelog.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n") + "\"")
+        buildConfigField("String", "CHANGELOG", "\"" + changelog.replace("\\", "\\\\").replace("\"", "\\\"").replace("\r\n", "\n").replace("\n", "\\n") + "\"")
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
