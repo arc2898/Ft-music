@@ -152,3 +152,26 @@ fun Player.upcomingPlayOrder(): List<Int> {
     }
     return out
 }
+
+/**
+ * The next [count] queue indices in play order, shuffle applied and repeat
+ * ignored. The same walk as [upcomingPlayOrder], cut short: callers that only
+ * need the few songs ahead (or whether there are any) shouldn't walk a
+ * thousand-song queue on every player event.
+ */
+fun Player.nextInPlayOrder(count: Int): List<Int> {
+    if (count <= 0) return emptyList()
+    val timeline = currentTimeline
+    if (timeline.isEmpty) return emptyList()
+    val out = ArrayList<Int>(count)
+    var index = currentMediaItemIndex
+    for (i in 0 until count) {
+        index = timeline.getNextWindowIndex(index, Player.REPEAT_MODE_OFF, shuffleModeEnabled)
+        if (index == C.INDEX_UNSET) break
+        out += index
+    }
+    return out
+}
+
+/** How many songs are left in play order, counted no further than [limit]. */
+fun Player.remainingInPlayOrder(limit: Int): Int = nextInPlayOrder(limit).size

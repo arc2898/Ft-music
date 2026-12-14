@@ -155,7 +155,7 @@ class PlayerConnection(private val context: Context) {
         }
 
         override fun onEvents(player: Player, events: Player.Events) {
-            refresh(player)
+            refresh(player, events)
             if (events.contains(Player.EVENT_MEDIA_ITEM_TRANSITION) || events.contains(Player.EVENT_TRACKS_CHANGED)) onTracksChanged(player.currentTracks)
         }
 
@@ -242,13 +242,23 @@ class PlayerConnection(private val context: Context) {
         _connected.value = false
     }
 
-    private fun refresh(player: Player) {
-        _queue.value = (0 until player.mediaItemCount).map { player.getMediaItemAt(it).toSong() }
+    private fun refresh(player: Player, events: Player.Events? = null) {
         // A mix under way shows the song coming in, from the moment it starts.
         val mixing = MixState.showing.value?.takeIf { it.index in 0 until player.mediaItemCount }
+        // The whole queue and its play order are rebuilt only when the queue really changed:
+        // on a long list that walk and its list of songs ran on every play, pause and skip.
+        val listChanged = events == null || events.containsAny(
+            Player.EVENT_TIMELINE_CHANGED,
+            Player.EVENT_SHUFFLE_MODE_ENABLED_CHANGED,
+            Player.EVENT_REPEAT_MODE_CHANGED,
+            Player.EVENT_MEDIA_ITEM_TRANSITION,
+        )
+        if (listChanged) {
+            _queue.value = (0 until player.mediaItemCount).map { player.getMediaItemAt(it).toSong() }
+            _upNext.value = player.upcomingPlayOrder().drop(1).let { up -> if (mixing != null) up.dropWhile { it != mixing.index }.drop(1) else up }
+        }
         _currentIndex.value = mixing?.index ?: player.currentMediaItemIndex
         _currentSong.value = (mixing?.item ?: player.currentMediaItem)?.toSong()
-        _upNext.value = player.upcomingPlayOrder().drop(1).let { up -> if (mixing != null) up.dropWhile { it != mixing.index }.drop(1) else up }
         _hasNext.value = player.hasNextMediaItem()
         _shuffleEnabled.value = player.shuffleModeEnabled
         publishShuffle(player)
@@ -370,16 +380,28 @@ class PlayerConnection(private val context: Context) {
             var at = head.size
             while (at < ordered.size) {
                 if (stamp != queueStamp) return@launch
+                val count = controller.mediaItemCount
                 // The queue was cleared or replaced meanwhile (a dismiss, a
                 // radio): stop landing instead of refilling it.
-                if (controller.mediaItemCount < at) return@launch
+                if (count < at) return@launch
+                // Where the song before this chunk sits now: removals, reorders
+                // and autoplay can move it while a long list is still landing,
+                // and inserting at the old place would put the rest of the list
+                // in the wrong order (songs already played coming round again).
+                val boundary = boundaryIndex(controller, ordered[at - 1].videoId, at) ?: return@launch
+                // Never before the song playing.
+                val insertAt = (boundary + 1).coerceAtLeast(controller.currentMediaItemIndex + 1).coerceAtMost(count)
                 val chunk = ordered.subList(at, minOf(at + QUEUE_CHUNK, ordered.size))
-                controller.addMediaItems(at, chunk.map { it.toMediaItem() })
+                controller.addMediaItems(insertAt, chunk.map { it.toMediaItem() })
                 at += chunk.size
                 kotlinx.coroutines.delay(QUEUE_CHUNK_MS)
             }
         }
     }
+
+    /** Where the song [id] of a landing queue sits now, nearest to [around]; null once it's gone. */
+    private fun boundaryIndex(controller: MediaController, id: String, around: Int): Int? =
+        findBoundary(controller.mediaItemCount, { controller.getMediaItemAt(it).mediaId }, id, around)
 
     fun toggleShuffle() {
         val controller = controller ?: return
@@ -662,6 +684,20 @@ class PlayerConnection(private val context: Context) {
         const val QUEUE_CHUNK_MS = 50L
         val DOLBY_MIMES = setOf("audio/ac3", "audio/eac3", "audio/eac3-joc", "audio/ac4")
     }
+}
+
+/**
+ * Where the song [id] sits in a queue of [count], nearest to [around]: the
+ * search a chunked queue landing does before each chunk, so a queue that
+ * shifted under it is followed rather than written over in the wrong place.
+ * Null once the song is gone (the landing then stops).
+ */
+internal fun findBoundary(count: Int, idAt: (Int) -> String, id: String, around: Int): Int? {
+    if (count == 0) return null
+    val start = (around - 1).coerceIn(0, count - 1)
+    for (i in start downTo 0) if (idAt(i) == id) return i
+    for (i in start + 1 until count) if (idAt(i) == id) return i
+    return null
 }
 
 data class AudioFormatInfo(

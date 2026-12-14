@@ -124,8 +124,21 @@ class PlaybackService : MediaLibraryService() {
     /** Seeds whose radio added nothing new; asking again would only repeat that. */
     private val exhaustedSeeds = mutableSetOf<String>()
 
-    /** Every track queued since the service started, for "don't repeat songs". */
-    private val sessionIds = mutableSetOf<String>()
+    /**
+     * Every track queued since the service started, for "don't repeat songs",
+     * kept to the most recent [SESSION_IDS_MAX]: a long session on big lists
+     * otherwise remembered every song it ever saw.
+     */
+    private val sessionIds = java.util.LinkedHashSet<String>()
+
+    private fun rememberSessionIds(player: Player) {
+        for (i in 0 until player.mediaItemCount) sessionIds += player.getMediaItemAt(i).mediaId
+        while (sessionIds.size > SESSION_IDS_MAX) {
+            val oldest = sessionIds.iterator()
+            oldest.next()
+            oldest.remove()
+        }
+    }
 
     /** The item a failed load was last retried for. See [recover]. */
     private var retriedMediaId: String? = null
@@ -616,10 +629,18 @@ class PlaybackService : MediaLibraryService() {
         }
         // A saved queue with no songs in it has no index to start at.
         if (items.isEmpty()) return
-        player.setMediaItems(items, saved.index.coerceIn(items.indices), saved.positionMs.coerceAtLeast(0))
+        // The song itself, not its place: shuffle changes the place, and the
+        // place saved before may point at another song now.
+        val index = saved.currentId?.let { id -> items.indexOfFirst { it.mediaId == id } }?.takeIf { it >= 0 }
+            ?: saved.index.coerceIn(items.indices)
+        player.setMediaItems(items, index, saved.positionMs.coerceAtLeast(0))
         player.shuffleModeEnabled = saved.shuffle
         player.repeatMode = saved.repeat
+        queueEpoch++
     }
+
+    /** Bumped whenever the queue's shape may have changed, so it's saved once per change, not every few seconds. */
+    @Volatile private var queueEpoch = 0L
 
     /**
      * With the whole queue on repeat, songs queued by hand play once: when a
@@ -629,25 +650,40 @@ class PlaybackService : MediaLibraryService() {
         val player = mediaSession?.player ?: return
         if (player.repeatMode != Player.REPEAT_MODE_ALL || player.shuffleModeEnabled) return
         val tiers = (0 until player.mediaItemCount).map { player.getMediaItemAt(it).queueTier }
-        QueueTimeline.playedUser(tiers, player.currentMediaItemIndex).asReversed().forEach(player::removeMediaItem)
+        // From the last run back, so each range's indices still hold when it's removed.
+        QueueTimeline.playedUserRanges(tiers, player.currentMediaItemIndex).asReversed().forEach { range ->
+            player.removeMediaItems(range.first, range.last + 1)
+        }
     }
 
-    /** Saves the queue every few seconds while it changes or plays. */
+    /**
+     * Saves where playback is every few seconds, and the queue's structure
+     * only when it changes: a long queue isn't rebuilt into [SongRef]s just
+     * because the song moved on.
+     */
     private suspend fun keepQueueSaved(player: ExoPlayer) {
-        var last: QueueStore.Saved? = null
+        var savedEpoch = -1L
         while (true) {
             delay(QUEUE_SAVE_MS)
             if (player.mediaItemCount == 0) continue
+            val index = player.currentMediaItemIndex
+            val position = player.currentPosition
+            val currentId = player.currentMediaItem?.mediaId
+            val epoch = queueEpoch
+            if (epoch == savedEpoch) {
+                withContext(Dispatchers.IO) { QueueStore.savePosition(index, position, currentId) }
+                continue
+            }
+            savedEpoch = epoch
             val items = (0 until player.mediaItemCount).map { player.getMediaItemAt(it) }
             val tiers = items.map { it.queueTier }
             val saved = QueueStore.Saved(
-                items.map { SongRef.of(it.toSong()) }, player.currentMediaItemIndex, player.currentPosition,
+                items.map { SongRef.of(it.toSong()) }, index, position,
                 tiers = tiers.takeIf { t -> t.any { it != QueueTier.CONTEXT } },
                 shuffle = player.shuffleModeEnabled,
                 repeat = player.repeatMode,
+                currentId = currentId,
             )
-            if (saved == last) continue
-            last = saved
             withContext(Dispatchers.IO) { QueueStore.save(saved) }
         }
     }
@@ -731,7 +767,17 @@ class PlaybackService : MediaLibraryService() {
     override fun onDestroy() {
         ExternalStreams.playing(null, null)
         (mediaSession?.player as? ExoPlayer)?.takeIf { it.mediaItemCount > 0 }?.let { p ->
-            QueueStore.save(QueueStore.Saved((0 until p.mediaItemCount).map { SongRef.of(p.getMediaItemAt(it).toSong()) }, p.currentMediaItemIndex, p.currentPosition))
+            // The same complete state the periodic save keeps: leaving out the
+            // tiers, shuffle and repeat here reset them on the next start.
+            val items = (0 until p.mediaItemCount).map { p.getMediaItemAt(it) }
+            val tiers = items.map { it.queueTier }
+            QueueStore.save(QueueStore.Saved(
+                items.map { SongRef.of(it.toSong()) }, p.currentMediaItemIndex, p.currentPosition,
+                tiers = tiers.takeIf { t -> t.any { it != QueueTier.CONTEXT } },
+                shuffle = p.shuffleModeEnabled,
+                repeat = p.repeatMode,
+                currentId = p.currentMediaItem?.mediaId,
+            ))
         }
         com.opentune.data.AppHooks.onPlayerStopped(this)
         crossfade?.release()
@@ -811,12 +857,30 @@ class PlaybackService : MediaLibraryService() {
             controller: MediaSession.ControllerInfo,
             isForPlayback: Boolean,
         ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> {
+            val player = mediaSession.player
+            // The service may already have put the last queue back as it started
+            // (see restoreQueue); resuming is then just where it is.
+            if (player.mediaItemCount > 0) {
+                return Futures.immediateFuture(
+                    MediaSession.MediaItemsWithStartPosition(
+                        (0 until player.mediaItemCount).map { player.getMediaItemAt(it) },
+                        player.currentMediaItemIndex,
+                        player.currentPosition.coerceAtLeast(0),
+                    ),
+                )
+            }
             val saved = QueueStore.load()
                 ?: return Futures.immediateFailedFuture(UnsupportedOperationException("Nothing to resume"))
-            val items = saved.songs.map { it.toSong().toMediaItem() }
+            val items = saved.songs.mapIndexed { i, ref ->
+                ref.toSong().copy(queueTier = saved.tiers?.getOrNull(i) ?: QueueTier.CONTEXT).toMediaItem()
+            }
             if (items.isEmpty()) return Futures.immediateFailedFuture(UnsupportedOperationException("Nothing to resume"))
+            val index = saved.currentId?.let { id -> items.indexOfFirst { it.mediaId == id } }?.takeIf { it >= 0 }
+                ?: saved.index.coerceIn(items.indices)
+            player.shuffleModeEnabled = saved.shuffle
+            player.repeatMode = saved.repeat
             return Futures.immediateFuture(
-                MediaSession.MediaItemsWithStartPosition(items, saved.index.coerceIn(items.indices), saved.positionMs.coerceAtLeast(0)),
+                MediaSession.MediaItemsWithStartPosition(items, index, saved.positionMs.coerceAtLeast(0)),
             )
         }
 
@@ -933,9 +997,17 @@ class PlaybackService : MediaLibraryService() {
     private val playerListener = object : Player.Listener {
         override fun onEvents(player: Player, events: Player.Events) {
             if (events.contains(Player.EVENT_TIMELINE_CHANGED)) {
-                for (i in 0 until player.mediaItemCount) sessionIds += player.getMediaItemAt(i).mediaId
+                rememberSessionIds(player)
                 // Songs added after the current one started (radio, Play next) get readied too.
                 prefetchAhead()
+            }
+            if (events.containsAny(
+                    Player.EVENT_TIMELINE_CHANGED,
+                    Player.EVENT_SHUFFLE_MODE_ENABLED_CHANGED,
+                    Player.EVENT_REPEAT_MODE_CHANGED,
+                )
+            ) {
+                queueEpoch++
             }
             if (events.containsAny(
                     Player.EVENT_MEDIA_ITEM_TRANSITION,
@@ -1621,8 +1693,7 @@ class PlaybackService : MediaLibraryService() {
         val saavn = ExternalStreams.allowed(false)
         if (!lossless && !saavn) return
         val player = mediaSession?.player as? ExoPlayer ?: return
-        val from = player.currentMediaItemIndex
-        val ahead = (1..PREFETCH_AHEAD).mapNotNull { i -> (from + i).takeIf { it in 0 until player.mediaItemCount } }
+        val ahead = player.nextInPlayOrder(PREFETCH_AHEAD)
             .map { player.getMediaItemAt(it) }
             .filter { item ->
                 val id = item.mediaId
@@ -2198,7 +2269,7 @@ class PlaybackService : MediaLibraryService() {
         if (timeline.isEmpty) return
         val current = player.currentMediaItemIndex
         val previous = timeline.getPreviousWindowIndex(current, Player.REPEAT_MODE_OFF, player.shuffleModeEnabled)
-        val indices = player.upcomingPlayOrder().drop(1).take(WARM_AHEAD) +
+        val indices = player.nextInPlayOrder(WARM_AHEAD) +
             listOfNotNull(previous.takeIf { it != C.INDEX_UNSET })
         val now = SystemClock.elapsedRealtime()
         val ids = indices.map { player.getMediaItemAt(it).mediaId }
@@ -2457,7 +2528,7 @@ class PlaybackService : MediaLibraryService() {
     private fun extendQueueIfNeeded() {
         val player = mediaSession?.player ?: return
         if (!radioWanted(player) || player.repeatMode != Player.REPEAT_MODE_OFF) return
-        val remaining = player.upcomingPlayOrder().size - 1
+        val remaining = player.remainingInPlayOrder(Autoplay.TRACKS_BEFORE_END + 1)
         if (!Autoplay.shouldExtend(remaining, player.mediaItemCount)) return
         val seedItem = player.getMediaItemAt(player.mediaItemCount - 1)
         val seed = seedItem.mediaId
@@ -2793,6 +2864,8 @@ class PlaybackService : MediaLibraryService() {
          */
         val VOLUME_RECEIVER_FLAGS = if (android.os.Build.VERSION.SDK_INT >= 33) Context.RECEIVER_EXPORTED else 0
         const val QUEUE_SAVE_MS = 5_000L
+        /** Songs remembered for "don't repeat in this session": recent enough, and bounded. */
+        const val SESSION_IDS_MAX = 5_000
         /** A swap waits for the song to have played this much, with [UPGRADE_BUFFERED_MS] ahead of it... */
         const val UPGRADE_SETTLE_MS = 300L
         const val UPGRADE_BUFFERED_MS = 2_000L

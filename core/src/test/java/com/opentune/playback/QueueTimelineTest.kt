@@ -61,6 +61,15 @@ class QueueTimelineTest {
     }
 
     @Test
+    fun playedHandQueuedSongsComeOutInRuns() {
+        val tiers = listOf(USER, CONTEXT, USER, USER, CONTEXT, USER, CONTEXT, USER)
+        // Runs, so a long queue is a few removals rather than one per song.
+        assertEquals(listOf(0..0, 2..3, 5..5), QueueTimeline.playedUserRanges(tiers, current = 6))
+        // Nothing before a song of the list: the run would include the playing song's own list.
+        assertTrue(QueueTimeline.playedUserRanges(listOf(CONTEXT, USER, USER), current = 2).isEmpty())
+    }
+
+    @Test
     fun editsReachTheOrder() {
         val tiers: List<QueueTier> = listOf(CONTEXT, USER, AUTOPLAY, AUTOPLAY, USER, AUTOPLAY)
         val order = QueueTimeline.jump(tiers, current = 0, target = 3)!!.order

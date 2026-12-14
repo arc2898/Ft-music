@@ -85,6 +85,23 @@ object QueueTimeline {
     }
 
     /**
+     * [playedUser] gathered into runs of indices, so they can be removed a
+     * range at a time instead of one (and one timeline change) per song.
+     */
+    fun playedUserRanges(tiers: List<QueueTier>, current: Int): List<IntRange> {
+        val played = playedUser(tiers, current)
+        if (played.isEmpty()) return emptyList()
+        val ranges = mutableListOf<IntRange>()
+        var start = played.first()
+        var end = start
+        for (i in played.drop(1)) {
+            if (i == end + 1) end = i else { ranges += start..end; start = i; end = i }
+        }
+        ranges += start..end
+        return ranges
+    }
+
+    /**
      * The moves that turn a list of [size] entries, with [order]'s entries
      * kept and the rest removed, into [order]. Removals come first, from the
      * end; each move is (from, to) on the list as it is at that step.
