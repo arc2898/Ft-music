@@ -1,0 +1,3 @@
+• YouTube sign-in is removed: the app needs no account. Likes, playlists and history stay on this device.
+• Switching between light and dark is instant, without the stutter while the whole theme re-coloured.
+• Home-screen widgets always show previous / play-pause / next, with a progress line and time.
