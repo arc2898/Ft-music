@@ -150,6 +150,8 @@ fun AppRoot(vm: PlayerViewModel) {
     // Scrolling any page down folds the bottom bar into one row; scrolling up unfolds it.
     val chromeScroll = rememberChromeScroll()
     val chromeUi by com.opentune.data.settings.AppSettings.ui.collectAsState()
+    // Rows read these from the page root instead of opening a flow each (see Components.kt).
+    val playbackUi by com.opentune.data.settings.AppSettings.playback.collectAsState()
     // Explore without a tab of its own lives on the Search page instead.
     val separateExplore = chromeUi.separateExplore
     val dockTabs = remember(separateExplore) { if (separateExplore) Tab.entries.toList() else Tab.entries - Tab.EXPLORE }
@@ -533,6 +535,8 @@ fun AppRoot(vm: PlayerViewModel) {
         LocalSongMenu provides songMenu,
         com.opentune.ui.components.LocalCollectionMenu provides collectionMenu,
         LocalChromeScroll provides chromeScroll,
+        com.opentune.ui.components.LocalSwipeToQueue provides playbackUi.swipeToQueue,
+        com.opentune.ui.components.LocalReduceAnimation provides chromeUi.reduceAnimation,
         // iOS-style rubber band at the ends of every list.
         LocalOverscrollFactory provides RubberBandOverscrollFactory,
     ) {

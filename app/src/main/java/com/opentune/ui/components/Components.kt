@@ -249,17 +249,53 @@ fun ArtistLinks(
  * [com.opentune.data.library.ResumePoints]) was left, as a thin bar along the
  * bottom of its artwork. Nothing for a track that wasn't started or was finished.
  */
-@Composable
-fun ListenedBar(videoId: String, modifier: Modifier = Modifier) {
-    val long by com.opentune.data.library.ResumePoints.points.collectAsState()
-    val episodes by com.opentune.data.podcasts.Podcasts.progress.collectAsState()
-    val fraction = remember(videoId, long, episodes) {
-        val episode = episodes[videoId]
-        when {
-            episode != null -> if (episode.finished || com.opentune.data.podcasts.Podcasts.resumeAt(videoId) == null) 0f else episode.fraction
-            else -> long[videoId]?.fraction ?: 0f
+/**
+ * Swipe-to-queue rows allowed, from Settings; collected once for the page
+ * rather than per row. Null where no page provides it (a preview, a test),
+ * which reads the setting itself.
+ */
+val LocalSwipeToQueue = androidx.compose.runtime.staticCompositionLocalOf<Boolean?> { null }
+
+/** Motion reduced, from Settings; collected once for the page rather than per row. */
+val LocalReduceAnimation = androidx.compose.runtime.staticCompositionLocalOf { false }
+
+/**
+ * Resume shares for list rows, kept by one observer of the two stores rather
+ * than one subscription per row: a long list used to open two flows for every
+ * row it composed, and compare both whole maps on each of them.
+ */
+private object ListRowProgress {
+    private val scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Main.immediate)
+    private var started = false
+    private var resume by mutableStateOf<Map<String, Float>>(emptyMap())
+    private var episodes by mutableStateOf<Map<String, Float>>(emptyMap())
+
+    fun start() {
+        if (started) return
+        started = true
+        scope.launch {
+            com.opentune.data.library.ResumePoints.points.collect { map -> resume = map.mapValues { it.value.fraction } }
+        }
+        scope.launch {
+            com.opentune.data.podcasts.Podcasts.progress.collect { map ->
+                episodes = map.mapValues { (id, p) ->
+                    if (p.finished || com.opentune.data.podcasts.Podcasts.resumeAt(id) == null) 0f else p.fraction
+                }
+            }
         }
     }
+
+    fun fraction(videoId: String): Float = episodes[videoId] ?: resume[videoId] ?: 0f
+}
+
+/** Starts watching resume points once for the app; see [ListRowProgress]. */
+fun startListRowProgress() = ListRowProgress.start()
+
+@Composable
+fun ListenedBar(videoId: String, modifier: Modifier = Modifier) {
+    // One shared observer (see ListRowProgress), and a derived read so another
+    // song's save doesn't recompose this row unless its own share changed.
+    val fraction by remember(videoId) { derivedStateOf { ListRowProgress.fraction(videoId) } }
     if (fraction <= 0.01f) return
     Box(
         modifier
@@ -317,9 +353,11 @@ fun SongListItem(
     val at = anchor.rect
     if (contextOpen && at != null) SongContextMenu(song, at, onDismiss = { contextOpen = false }, onRemoveFromPlaylist = onRemoveFromPlaylist,
         onSelect = selection?.let { s -> { contextOpen = false; s.start(selectKey, song) } }) { SongPreview(song) }
-    val playback by AppSettings.playback.collectAsState()
     // Toward the end of the line plays next, toward the start adds to the queue.
-    val swipes = swipeToQueue && playback.swipeToQueue && !selecting
+    // The page hands the setting down (see LocalSwipeToQueue); outside one it's read here.
+    val swipeAllowed = LocalSwipeToQueue.current
+        ?: AppSettings.playback.collectAsState().value.swipeToQueue
+    val swipes = swipeToQueue && swipeAllowed && !selecting
     SwipeToQueueRow(
         title = song.title,
         onPlayNext = onPlayNext.takeIf { swipes },

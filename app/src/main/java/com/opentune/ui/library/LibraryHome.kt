@@ -1288,7 +1288,6 @@ fun LikedScreen(contentPadding: PaddingValues, actions: SongActions, onBack: () 
                     SongListItem(
                         song = song,
                         onClick = { actions.playAll(shown, i, false, "Liked Music") },
-                        modifier = Modifier.animateItem(),
                         isCurrent = song.videoId == actions.currentVideoId,
                         isPlaying = actions.isPlaying,
                         onPlayNext = { actions.playNext(song) },
@@ -1533,7 +1532,7 @@ fun LocalPlaylistScreen(id: String, contentPadding: PaddingValues, actions: Song
             com.opentune.ui.browse.ListOrder.Z_TO_A -> found.sortedByDescending { songs[it].title.lowercase() }
         }
     }
-    val shown = matching.map(songs::get)
+    val shown = remember(matching, songs) { matching.map(songs::get) }
     val online = signedIn && playlist.synced
     if (renaming) NameDialog("Rename playlist", playlist.name, onDismiss = { renaming = false }) { LibraryStore.renamePlaylist(id, it); renaming = false }
     if (deleting) {
@@ -1646,6 +1645,8 @@ fun LocalPlaylistScreen(id: String, contentPadding: PaddingValues, actions: Song
     val selection = com.opentune.ui.components.rememberSongSelection()
     // The page's background as Settings ask for it, from the playlist's cover or its first song's.
     com.opentune.ui.browse.ListPageTint(coverUrl = playlist.coverUrl ?: playlist.songs.firstOrNull()?.thumbnailUrl) {
+    // Once for the page: the hero's selection rows and every song row's key read the same list.
+    val selectKeys = remember(songs) { songKeys(songs) }
     androidx.compose.runtime.CompositionLocalProvider(com.opentune.ui.components.LocalSongSelection provides selection) {
         com.opentune.ui.components.GlassPage(Modifier.fillMaxSize().dismissPlaylistSearch(search), overlay = {
             com.opentune.ui.browse.PlaylistSearchHeader(search) {
@@ -1675,7 +1676,6 @@ fun LocalPlaylistScreen(id: String, contentPadding: PaddingValues, actions: Song
                     }
                 }
             }
-            val selectKeys = remember(songs) { songKeys(songs) }
             com.opentune.ui.components.SongSelectionBar(
                 selection,
                 rows = shown.indices.map { i -> selectKeys[matching[i]] to shown[i] },
@@ -1728,12 +1728,10 @@ fun LocalPlaylistScreen(id: String, contentPadding: PaddingValues, actions: Song
                 // Keyed by the song (and which copy of it), not its place, so a row taken out pops
                 // alone and the rows below slide up rather than every row after it being redrawn.
                 if (shown.isEmpty()) item { Text(com.opentune.ui.theme.tr("No matching songs"), Modifier.padding(24.dp)) }
-                val keys = songKeys(songs)
-                itemsIndexed(paged, key = { i, _ -> keys[matching[i]] }) { i, song ->
+                itemsIndexed(paged, key = { i, _ -> selectKeys[matching[i]] }) { i, song ->
                     SongListItem(
                         song = song,
                         onClick = { actions.playAll(shown, i, false, playlist.name) },
-                        modifier = Modifier.animateItem(),
                         isCurrent = song.videoId == actions.currentVideoId,
                         isPlaying = actions.isPlaying,
                         onPlayNext = { actions.playNext(song) },
@@ -1741,7 +1739,7 @@ fun LocalPlaylistScreen(id: String, contentPadding: PaddingValues, actions: Song
                         onRemoveFromPlaylist = if (playlist.spotifyId == null) ({ removeWithUndo(id, matching[i]) }) else null,
                         // Swipe right to add to the queue, left to take it out of the playlist.
                         onSwipeRemove = if (playlist.spotifyId == null) ({ removeWithUndo(id, matching[i]) }) else null,
-                        selectKey = keys[matching[i]],
+                        selectKey = selectKeys[matching[i]],
                     )
                 }
                 if (shownCount < shown.size) item(key = "playlist-more") {

@@ -50,6 +50,8 @@ class MainActivity : ComponentActivity() {
             getSystemService(android.telephony.TelephonyManager::class.java)?.networkCountryIso?.takeIf { it.length == 2 }
         }.getOrNull() ?: android.content.res.Resources.getSystem().configuration.locales[0].country.takeIf { it.length == 2 }
         java.util.Locale.setDefault(resources.configuration.locales[0])
+        // Resume bars on list rows: one observer for all rows, not two flows each.
+        com.opentune.ui.components.startListRowProgress()
         enableEdgeToEdge()
         com.opentune.ui.components.GlassPerformance.init(this)
         if (savedInstanceState == null) receive(intent)

@@ -961,6 +961,14 @@ fun CollectionScreen(
                     }
                     var shownCount by remember { androidx.compose.runtime.mutableIntStateOf(COLLECTION_PAGE_SIZE) }
                     val paged = shown.take(shownCount)
+                    // Where each song first sits in the whole list, for track numbers and
+                    // selection keys: asking the list itself for every row made composing
+                    // one row cost the whole list's length.
+                    val indexOfSong = remember(c?.songs) {
+                        val map = HashMap<String, Int>()
+                        c?.songs?.forEachIndexed { i, s -> if (s.videoId !in map) map[s.videoId] = i }
+                        map
+                    }
                     LazyColumn(state = listState, contentPadding = if (searching) PaddingValues(bottom = 16.dp) else PaddingValues(bottom = contentPadding.calculateBottomPadding()), modifier = Modifier.fillMaxSize().playlistSearchResults(search)) {
                         if (!searching) item(key = "header") {
                             if (c == null) {
@@ -1030,6 +1038,7 @@ fun CollectionScreen(
                             items(8) { SongRowPlaceholder() }
                         } else {
                             itemsIndexed(paged, key = { i, song -> "$i:${song.videoId}" }) { i, song ->
+                                val at = indexOfSong[song.videoId] ?: i
                                 SongListItem(
                                     song = song,
                                     onClick = { actions.playAll(shown, i, false, c.title) },
@@ -1039,7 +1048,7 @@ fun CollectionScreen(
                                         {
                                             Box(Modifier.size(width = 28.dp, height = 52.dp), Alignment.Center) {
                                                 Text(
-                                                    "${c.songs.indexOf(song).takeIf { it >= 0 }?.plus(1) ?: (i + 1)}",
+                                                    "${at + 1}",
                                                     style = MaterialTheme.typography.titleMedium,
                                                     color = if (song.videoId == actions.currentVideoId) MaterialTheme.colorScheme.primary
                                                     else MaterialTheme.colorScheme.onSurfaceVariant,
@@ -1051,7 +1060,7 @@ fun CollectionScreen(
                                     },
                                     onPlayNext = { actions.playNext(song) },
                                     onAddToQueue = { actions.addToQueue(song) },
-                                    selectKey = "${c.songs.indexOf(song).takeIf { it >= 0 } ?: i}:${song.videoId}",
+                                    selectKey = "$at:${song.videoId}",
                                 )
                             }
                         }

@@ -111,14 +111,30 @@ internal object MovingCoverRules {
 class MovingCovers internal constructor(private val rtl: Boolean, private val scope: CoroutineScope) {
     private val spots = mutableStateMapOf<Any, MovingCoverRules.Spot>()
     private val loaded = mutableStateMapOf<Any, Boolean>()
+    /** Where cards were last seen while scrolling; moved into [spots] once it settles. */
+    private val pending = HashMap<Any, MovingCoverRules.Spot>()
     /** The switch is on and animation isn't reduced: covers can move at all. */
     var enabled by mutableStateOf(false)
     /** [enabled], and nothing for now says to keep still (battery saver, the player over the page). */
-    var allowed by mutableStateOf(false)
+    private var allowedNow by mutableStateOf(false)
+    var allowed: Boolean
+        get() = allowedNow
+        set(value) {
+            allowedNow = value
+            if (value) flush()
+        }
+
     /** On mobile data or another metered network. */
     var metered by mutableStateOf(false)
+
     /** The page's own scroll, from its list state. */
-    var pageScrolling by mutableStateOf(false)
+    private var pageScrollingNow by mutableStateOf(false)
+    var pageScrolling: Boolean
+        get() = pageScrollingNow
+        set(value) {
+            pageScrollingNow = value
+            if (!value) flush()
+        }
     /** A drag or fling anywhere inside the page, shelves included, seen through nested scrolling. */
     private var nestedScrolling by mutableStateOf(false)
 
@@ -133,7 +149,22 @@ class MovingCovers internal constructor(private val rtl: Boolean, private val sc
     }
 
     internal fun report(spot: MovingCoverRules.Spot) {
-        if (spots[spot.key] != spot) spots[spot.key] = spot
+        // While scrolling, keep positions off the snapshot: a write per card per
+        // frame invalidated everything watching them. They're moved in once the
+        // scroll settles (see [flush]).
+        if (allowed && !pageScrolling && !nestedScrolling) {
+            pending.remove(spot.key)
+            if (spots[spot.key] != spot) spots[spot.key] = spot
+        } else {
+            pending[spot.key] = spot
+        }
+    }
+
+    /** Moves the positions gathered during a scroll into the snapshot, once. */
+    private fun flush() {
+        if (pending.isEmpty() || pageScrolling || nestedScrolling) return
+        pending.forEach { (key, spot) -> if (spots[key] != spot) spots[key] = spot }
+        pending.clear()
     }
 
     internal fun artLoaded(key: Any, done: Boolean) {
@@ -142,6 +173,7 @@ class MovingCovers internal constructor(private val rtl: Boolean, private val sc
 
     internal fun forget(key: Any) {
         spots.remove(key)
+        pending.remove(key)
         loaded.remove(key)
     }
 
@@ -162,6 +194,7 @@ class MovingCovers internal constructor(private val rtl: Boolean, private val sc
                         delay(QUIET_POLL_MS)
                         if (android.os.SystemClock.uptimeMillis() - lastScrollAt >= QUIET_MS) {
                             nestedScrolling = false
+                            flush()
                             quiet = null
                             break
                         }
@@ -175,6 +208,7 @@ class MovingCovers internal constructor(private val rtl: Boolean, private val sc
             quiet?.cancel()
             quiet = null
             nestedScrolling = false
+            flush()
             return Velocity.Zero
         }
     }

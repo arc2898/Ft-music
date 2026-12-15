@@ -52,8 +52,9 @@ open class NowPlayingWidget : AppWidgetProvider() {
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
         val state = load(context)
         render(context, state)
-        if (state.thumbnailUrl != null && (!coverFile(context).exists() ||
-            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("cover-thumbnail", null) != state.thumbnailUrl)) {
+        // The cover may already be on disk from last time; loadCover takes it from
+        // there rather than fetching it again (see there).
+        if (state.thumbnailUrl != null && coverCache?.first != state.thumbnailUrl) {
             coverFor = state.thumbnailUrl
             loadCover(context, state)
         }
@@ -70,7 +71,9 @@ open class NowPlayingWidget : AppWidgetProvider() {
         val id = state.videoId ?: return
         val song = Song(id, state.title, state.artist, state.thumbnailUrl)
         LibraryStore.setLiked(song, !LibraryStore.isLiked(id))
-        render(context, state.copy(liked = LibraryStore.isLiked(id)))
+        val next = state.copy(liked = LibraryStore.isLiked(id))
+        last = next
+        render(context, next, transportOnly = true)
     }
 
     private data class State(
@@ -89,6 +92,8 @@ open class NowPlayingWidget : AppWidgetProvider() {
         private var last: State? = null
         private var coverFor: String? = null
         private var coverJob: Job? = null
+        /** The decoded cover, by thumbnail URL: a pause or a like doesn't read and decode it again. */
+        private var coverCache: Pair<String, Bitmap>? = null
 
         /** Brings every placed widget up to date with [player]; cheap when nothing changed. */
         fun refresh(context: Context, player: Player?) {
@@ -102,11 +107,16 @@ open class NowPlayingWidget : AppWidgetProvider() {
                 playing = player?.isPlaying == true,
                 liked = song?.videoId?.let(LibraryStore::isLiked) == true,
             )
-            if (state == last) return
+            val before = last
+            if (state == before) return
             last = state
             save(context, state)
-            render(context, state)
-            if (state.thumbnailUrl != coverFor) {
+            // Only the transport or the heart moved: update just those views rather
+            // than sending the whole widget, cover included, through the binder.
+            val transportOnly = before != null && before.videoId == state.videoId &&
+                before.copy(playing = state.playing, liked = state.liked) == state
+            render(context, state, transportOnly)
+            if (state.thumbnailUrl != before?.thumbnailUrl) {
                 coverFor = state.thumbnailUrl
                 loadCover(context.applicationContext, state)
             }
@@ -116,54 +126,79 @@ open class NowPlayingWidget : AppWidgetProvider() {
         fun stopped(context: Context) {
             val state = (last ?: load(context)).copy(playing = false)
             last = state
-            render(context, state)
+            render(context, state, transportOnly = true)
         }
 
         private fun loadCover(context: Context, state: State) {
             coverJob?.cancel()
             val file = coverFile(context)
-            val url = Subsonic.resolveCover(state.thumbnailUrl.artworkAt(COVER_PX))
+            val thumb = state.thumbnailUrl ?: return
+            val url = Subsonic.resolveCover(thumb.artworkAt(COVER_PX))
             if (url == null) {
                 file.delete()
+                coverCache = null
                 render(context, state)
                 return
             }
             coverJob = scope.launch {
-                val request = ImageRequest.Builder(context).data(url).size(COVER_PX).allowHardware(false).build()
-                val bitmap = (context.imageLoader.execute(request) as? SuccessResult)?.image?.toBitmap() ?: return@launch
-                val temporary = File.createTempFile("widget-cover-", ".jpg", context.cacheDir)
-                try {
-                    val written = withContext(Dispatchers.IO) {
-                        runCatching { temporary.outputStream().use { bitmap.compress(Bitmap.CompressFormat.JPEG, 92, it) } }.getOrDefault(false)
+                val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                // What's already on disk for this song is read, not fetched again.
+                val kept = prefs.getString("cover-thumbnail", null) == thumb && file.exists()
+                val bitmap = withContext(Dispatchers.IO) {
+                    (if (kept) BitmapFactory.decodeFile(file.path) else null) ?: fetchCover(context, url, file)?.also {
+                        prefs.edit { putString("cover-thumbnail", thumb) }
                     }
-                    if (!written || coverFor != state.thumbnailUrl || !temporary.renameTo(file)) return@launch
-                    // Match the saved file to its song only after a successful atomic write.
-                    context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit {
-                        putString("cover-thumbnail", state.thumbnailUrl)
-                    }
-                    render(context, last ?: state)
-                } finally {
-                    temporary.delete()
                 }
+                if (bitmap == null || coverFor != thumb) return@launch
+                coverCache = thumb to bitmap
+                render(context, last ?: state)
             }
         }
 
-        private fun render(context: Context, state: State) {
+        /** Fetches [url] and writes it to [file]; the bitmap it read, or null. Runs off the main thread. */
+        private suspend fun fetchCover(context: Context, url: String, file: File): Bitmap? {
+            val request = ImageRequest.Builder(context).data(url).size(COVER_PX).allowHardware(false).build()
+            val bitmap = (context.imageLoader.execute(request) as? SuccessResult)?.image?.toBitmap() ?: return null
+            val temporary = File.createTempFile("widget-cover-", ".jpg", context.cacheDir)
+            return try {
+                val written = runCatching { temporary.outputStream().use { bitmap.compress(Bitmap.CompressFormat.JPEG, 92, it) } }.getOrDefault(false)
+                if (written && temporary.renameTo(file)) bitmap else null
+            } finally {
+                temporary.delete()
+            }
+        }
+
+        private fun render(context: Context, state: State, transportOnly: Boolean = false) {
             val manager = AppWidgetManager.getInstance(context)
-            val cover = coverFile(context).takeIf {
-                state.videoId != null && it.exists() && state.thumbnailUrl != null &&
-                    context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("cover-thumbnail", null) == state.thumbnailUrl
-            }?.let { BitmapFactory.decodeFile(it.path) }
             val designs = listOf(
                 NowPlayingWidget::class.java to R.layout.widget_now_playing,
                 AlbumArtWidget::class.java to R.layout.widget_album_art,
                 StudioWidget::class.java to R.layout.widget_studio,
             )
-            for ((provider, layout) in designs) {
+            // Nothing placed: nothing drawn, and no cover decoded for it.
+            val placed = designs.mapNotNull { (provider, layout) ->
                 val ids = manager.getAppWidgetIds(ComponentName(context, provider))
-                if (ids.isEmpty()) continue
+                if (ids.isEmpty()) null else Triple(layout, ids, provider)
+            }
+            if (placed.isEmpty()) return
+            val cover = coverCache?.takeIf { it.first == state.thumbnailUrl }?.second
+            for ((layout, ids, provider) in placed) {
                 for (id in ids) {
                     val views = RemoteViews(context.packageName, layout)
+                    if (transportOnly) {
+                        // The rest of the widget stays as it was; only these views are replaced.
+                        views.setImageViewResource(R.id.widget_play, if (state.playing) R.drawable.ic_widget_pause else R.drawable.ic_widget_play)
+                        views.setContentDescription(R.id.widget_play, context.getString(if (state.playing) R.string.widget_pause else R.string.widget_play))
+                        views.setOnClickPendingIntent(R.id.widget_play, mediaKey(context, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE))
+                        views.setImageViewResource(R.id.widget_like, if (state.liked) R.drawable.ic_widget_heart_filled else R.drawable.ic_widget_heart)
+                        views.setContentDescription(R.id.widget_like, context.getString(if (state.liked) R.string.widget_unlike else R.string.widget_like))
+                        views.setOnClickPendingIntent(R.id.widget_like, PendingIntent.getBroadcast(
+                            context, 1, Intent(context, NowPlayingWidget::class.java).setAction(ACTION_LIKE),
+                            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+                        ))
+                        manager.partiallyUpdateAppWidget(id, views)
+                        continue
+                    }
                     val width = manager.getAppWidgetOptions(id).getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 300)
                     val compact = provider == NowPlayingWidget::class.java
                     val empty = state.videoId == null
@@ -208,13 +243,14 @@ open class NowPlayingWidget : AppWidgetProvider() {
             putString("artist", s.artist)
             putString("thumb", s.thumbnailUrl)
             putBoolean("liked", s.liked)
+            putBoolean("playing", s.playing)
         }
 
         private fun load(context: Context): State {
             val p = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             val id = p.getString("id", null)
             return State(id, p.getString("title", "").orEmpty(), p.getString("artist", "").orEmpty(), p.getString("thumb", null),
-                playing = last?.playing == true, liked = id?.let(LibraryStore::isLiked) == true)
+                playing = last?.playing ?: p.getBoolean("playing", false), liked = id?.let(LibraryStore::isLiked) == true)
         }
 
         private const val COVER_PX = 384

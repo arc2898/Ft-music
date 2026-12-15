@@ -251,8 +251,7 @@ private fun SwipeRow(
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val density = LocalDensity.current
     val flingVelocity = with(density) { SwipeQueue.FLING_DP_PER_S.dp.toPx() }
-    val ui by AppSettings.ui.collectAsState()
-    val calm by rememberUpdatedState(ui.reduceAnimation)
+    val calm by rememberUpdatedState(LocalReduceAnimation.current)
     val haptics = rememberHaptics()
     val scope = rememberCoroutineScope()
     val playNext by rememberUpdatedState(onPlayNext)

@@ -96,11 +96,15 @@ val liquidGlassSupported: Boolean get() = Build.VERSION.SDK_INT >= Build.VERSION
 /** Blurring a recorded layer needs RenderEffect, which arrived in Android 12. */
 val backdropBlurSupported: Boolean get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
 
-/** Whether glass blurs a recorded copy of what's behind it: Android 12+, blur not reduced. */
+/** Whether glass blurs a recorded copy of what's behind it: Android 12+, blur not reduced, and not on a phone that has said its frames run late under it. */
 @Composable
 fun backdropBlurOn(): Boolean {
     val ui by AppSettings.ui.collectAsState()
-    return backdropBlurSupported && !ui.reduceBlur
+    return backdropBlurSupported && !ui.reduceBlur && !ui.liteMode &&
+        ui.performanceProfile != com.opentune.data.settings.PerformanceProfile.BATTERY_SAVER &&
+        // Recording the page every frame for the blur was the cost GlassPerformance's lite
+        // mode never took away; with it off, glass falls back to the cheaper frost.
+        !GlassPerformance.lite
 }
 
 @Composable

@@ -215,7 +215,7 @@ fun ReplayScreen(contentPadding: PaddingValues, actions: SongActions, onBack: ()
             MessageState(Icons.Rounded.BarChart, "Nothing to replay yet", Modifier.padding(16.dp), message = "Listen for a while and your top songs and artists show up here.")
         }
         if (summary.topSongs.isNotEmpty()) item { SectionHeader("Top songs") }
-        itemsIndexed(summary.topSongs, key = { i, entry -> "s:$i:${entry.key}" }) { i, entry ->
+        itemsIndexed(summary.topSongs, key = { _, entry -> "s:${entry.key}" }) { i, entry ->
             val song = entry.song ?: return@itemsIndexed
             // "Artist · 9 min" under the title, the plays at the end.
             SongListItem(song.copy(durationText = com.opentune.i18n.Tr.f("{0} min", TimeUnit.MILLISECONDS.toMinutes(entry.listenedMs))),
@@ -229,9 +229,9 @@ fun ReplayScreen(contentPadding: PaddingValues, actions: SongActions, onBack: ()
                 trailing = { Text("${entry.plays}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) })
         }
         if (summary.topArtists.isNotEmpty()) item { SectionHeader("Top artists") }
-        itemsIndexed(summary.topArtists, key = { i, entry -> "a:$i:${entry.key}" }) { i, entry -> ReplayRankRow(i, entry, true) }
+        itemsIndexed(summary.topArtists, key = { _, entry -> "a:${entry.key}" }) { i, entry -> ReplayRankRow(i, entry, true) }
         if (summary.topAlbums.isNotEmpty()) item { SectionHeader("Top albums") }
-        itemsIndexed(summary.topAlbums, key = { i, entry -> "l:$i:${entry.key}" }) { i, entry -> ReplayRankRow(i, entry, false) }
+        itemsIndexed(summary.topAlbums, key = { _, entry -> "l:${entry.key}" }) { i, entry -> ReplayRankRow(i, entry, false) }
         item {
             com.opentune.ui.wrapped.WrappedBanner("Your listening story", "Explore your listening habits as an animated story", onOpenWrapped,
                 Modifier.padding(horizontal = 16.dp, vertical = 16.dp))
