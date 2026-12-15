@@ -6,7 +6,7 @@ FT-music
 
 A Community-Built Music Player Fork — Android & Desktop
 
-![Platform](https://img.shields.io/badge/Platform-Android%20%7C%20Desktop-3DDC84?logo=android&logoColor=white) ![Language](https://img.shields.io/badge/Language-Kotlin-7F52FF?logo=kotlin&logoColor=white) ![License](https://img.shields.io/badge/License-GPL--3.0-blue) ![Open Source](https://img.shields.io/badge/Open%20Source-GitHub-181717?logo=github) ![Version](https://img.shields.io/badge/Version-1.1.2-orange)
+![Platform](https://img.shields.io/badge/Platform-Android%20%7C%20Desktop-3DDC84?logo=android&logoColor=white) ![Language](https://img.shields.io/badge/Language-Kotlin-7F52FF?logo=kotlin&logoColor=white) ![License](https://img.shields.io/badge/License-GPL--3.0-blue) ![Open Source](https://img.shields.io/badge/Open%20Source-GitHub-181717?logo=github) ![Version](https://img.shields.io/badge/Version-1.1.4-orange)
 
 Built by arc2898, on top of OpenTune.
 
@@ -99,8 +99,8 @@ Project	FT-music
 Original Project	OpenTune
 Developer	arc2898
 Android Package	com.ftmusic.player.preview
-Preview Version	1.1.2
-Version Code	49
+Preview Version	1.1.4
+Version Code	51
 Language	Kotlin
 Build System	Gradle
 License	GNU GPL v3.0

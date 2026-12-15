@@ -1,0 +1,3 @@
+• Long playlists keep their whole queue and your place across restarts, with shuffle and repeat.
+• Smoother scrolling: less work per song row, and glass stops recording the page when frames run late.
+• Home-screen widgets: cover loads off the main thread, cached, and only the buttons update on play/pause.
