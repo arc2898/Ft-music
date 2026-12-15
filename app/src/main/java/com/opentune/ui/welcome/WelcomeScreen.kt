@@ -119,7 +119,6 @@ import com.opentune.ui.BottomChrome
 import com.opentune.ui.ChromeTab
 import com.opentune.ui.PageMotion
 import com.opentune.ui.ScreenCache
-import com.opentune.ui.account.LoginScreen
 import com.opentune.ui.components.Artwork
 import com.opentune.ui.components.GlassBackButton
 import com.opentune.ui.components.GlassPage
@@ -133,7 +132,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /** The welcome's steps, in order. */
-internal enum class WelcomeStep { ARTISTS, LOOK, SIGN_IN }
+internal enum class WelcomeStep { ARTISTS, LOOK }
 
 /** Done needs this many picks; with none, the step can only be skipped. */
 internal const val MIN_PICKS = 1
@@ -141,11 +140,10 @@ internal const val MIN_PICKS = 1
 /**
  * The first-run welcome, shown once before Home on a fresh install (see
  * [Welcome]): artists to follow, where each pick brings in more like it (see
- * [ArtistChain]), which seed Home's first picks and mixes;
- * the theme and glass, with a live preview of the dock and mini player; and
- * an optional YouTube Music sign-in. Back goes a step back. Every choice
- * goes through the app's own settings, follows and sign-in, so the same
- * things can be changed later in Settings.
+ * [ArtistChain]), which seed Home's first picks and mixes; then the theme and
+ * glass, with a live preview of the dock and mini player. Back goes a step
+ * back. Every choice goes through the app's own settings and follows, so the
+ * same things can be changed later in Settings.
  */
 @Composable
 fun WelcomeScreen(
@@ -169,7 +167,6 @@ fun WelcomeScreen(
     val scope = rememberCoroutineScope()
     // Artists this welcome followed, so unpicking one after going back unfollows it again.
     val followedHere = rememberSaveable(saver = idSetSaver) { mutableStateListOf() }
-    var signingIn by rememberSaveable { mutableStateOf(false) }
     val askNotify = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
     // The suggestions start from the charts where the listener is, so approximate location is
     // asked for first; whatever the answer, the artists load after it (from the network's country
@@ -219,8 +216,8 @@ fun WelcomeScreen(
         }
     }
 
-    BackHandler(enabled = signingIn || step != WelcomeStep.ARTISTS) {
-        if (signingIn) signingIn = false else step = WelcomeStep.entries[step.ordinal - 1]
+    BackHandler(enabled = step != WelcomeStep.ARTISTS) {
+        step = WelcomeStep.entries[step.ordinal - 1]
     }
 
     // The opening animation dives into the welcome, as it would into Home.
@@ -252,11 +249,9 @@ fun WelcomeScreen(
                     onContinue = {
                         when (step) {
                             WelcomeStep.ARTISTS -> { follow(); step = WelcomeStep.LOOK }
-                            WelcomeStep.LOOK -> step = WelcomeStep.SIGN_IN
-                            WelcomeStep.SIGN_IN -> if (AccountStore.signedIn.value) finish() else signingIn = true
+                            WelcomeStep.LOOK -> finish()
                         }
                     },
-                    onNotNow = ::finish,
                 )
             },
         ) {
@@ -298,17 +293,7 @@ fun WelcomeScreen(
                         },
                     )
                     WelcomeStep.LOOK -> LookStep(picks)
-                    WelcomeStep.SIGN_IN -> SignInStep()
                 }
-            }
-        }
-        if (signingIn) {
-            Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-                // The app's own sign-in page. Its back arrow lands here too; a session means done.
-                LoginScreen(onDone = {
-                    signingIn = false
-                    if (AccountStore.signedIn.value) finish()
-                })
             }
         }
     }
@@ -372,9 +357,8 @@ private fun StepDots(step: WelcomeStep, reduceMotion: Boolean, modifier: Modifie
 }
 
 @Composable
-private fun BoxScope.WelcomeBottomBar(step: WelcomeStep, picks: List<ExploreFeed.Artist>, onContinue: () -> Unit, onNotNow: () -> Unit) {
+private fun BoxScope.WelcomeBottomBar(step: WelcomeStep, picks: List<ExploreFeed.Artist>, onContinue: () -> Unit) {
     val picked = picks.size
-    val signedIn by AccountStore.signedIn.collectAsState()
     val page = MaterialTheme.colorScheme.background
     Column(
         Modifier.align(Alignment.BottomCenter).fillMaxWidth()
@@ -390,8 +374,7 @@ private fun BoxScope.WelcomeBottomBar(step: WelcomeStep, picks: List<ExploreFeed
                 picked == 1 -> "Done · 1 artist"
                 else -> com.opentune.i18n.Tr.f("Done · {0} artists", picked)
             }
-            WelcomeStep.LOOK -> "Continue"
-            WelcomeStep.SIGN_IN -> if (signedIn) "Start listening" else "Sign in to YouTube Music"
+            WelcomeStep.LOOK -> "Start listening"
         }
         Button(
             onClick = onContinue,
@@ -401,11 +384,6 @@ private fun BoxScope.WelcomeBottomBar(step: WelcomeStep, picks: List<ExploreFeed
         ) {
             if (step == WelcomeStep.ARTISTS && picked > 0) PickedFaces(picks.takeLast(3).asReversed())
             Text(label, style = MaterialTheme.typography.titleMedium)
-        }
-        if (step == WelcomeStep.SIGN_IN && !signedIn) {
-            TextButton(onClick = onNotNow, modifier = Modifier.padding(top = 4.dp).height(48.dp)) {
-                Text("Not now", style = MaterialTheme.typography.titleMedium)
-            }
         }
     }
 }
@@ -823,41 +801,7 @@ internal fun LookPreview(picks: List<ExploreFeed.Artist>, modifier: Modifier = M
     }
 }
 
-// ---- Step 3: sign in ------------------------------------------------------
-
-@Composable
-private fun SignInStep() {
-    val signedIn by AccountStore.signedIn.collectAsState()
-    val account by AccountStore.account.collectAsState()
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-        Spacer(Modifier.height(topInset()))
-        StepTitle(
-            "Sign in",
-            if (signedIn) com.opentune.i18n.Tr.f("You're signed in{0}. Your playlists and liked songs are in Library.", account?.name?.let { " as $it" }.orEmpty())
-            else "Sign in to YouTube Music to bring your playlists, liked songs and recommendations. It's optional, and you can do it later in Settings › Account.",
-        )
-        Box(Modifier.fillMaxWidth().padding(top = 24.dp), contentAlignment = Alignment.Center) {
-            Box(Modifier.size(132.dp).clip(CircleShape).glass(CircleShape), contentAlignment = Alignment.Center) {
-                val photo = account?.thumbnailUrl
-                if (signedIn && photo != null) Artwork(photo, Modifier.size(132.dp), CircleShape)
-                else Icon(Icons.Rounded.AccountCircle, null, Modifier.size(72.dp), tint = MaterialTheme.colorScheme.primary)
-            }
-        }
-        Column(Modifier.padding(start = 24.dp, end = 24.dp, top = 28.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            listOf(
-                "Your YouTube Music playlists and likes in Library",
-                "Home's recommendations from your account",
-                "Your sign-in stays on this phone; the password goes only to Google",
-            ).forEach { line ->
-                Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Icon(Icons.Rounded.Check, null, Modifier.size(20.dp).padding(top = 2.dp), tint = MaterialTheme.colorScheme.primary)
-                    Text(line, style = MaterialTheme.typography.bodyLarge)
-                }
-            }
-        }
-        Spacer(Modifier.height(bottomInset() + 56.dp))
-    }
-}
+// ---- Steps kept across rotation -------------------------------------------------
 
 /** Picks kept across rotation and process death, as id, name and photo. */
 private val ArtistListSaver = listSaver<SnapshotStateList<ExploreFeed.Artist>, String?>(

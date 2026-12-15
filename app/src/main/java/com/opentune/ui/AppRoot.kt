@@ -411,8 +411,8 @@ fun AppRoot(vm: PlayerViewModel) {
         }
         Links.consumed()
     }
-    // The Wrapped story fills the screen, like the login page.
-    val chromeRoute = route != "login" && route != "wrapped"
+    // The Wrapped story fills the screen, like the player.
+    val chromeRoute = route != "wrapped"
     val chromeVisible = chromeRoute && !playerCovers
     // The window's size class picks the chrome. A fold or unfold only changes
     // what's around the pages: the NavHost and the player keep their place in
@@ -584,15 +584,7 @@ fun AppRoot(vm: PlayerViewModel) {
                 // Glass inside the pages is part of the layer the chrome blurs, so it
                 // can't blur that layer itself: it's filled, unless a page records
                 // its own content for an overlay (GlassPage).
-                // Every page's account button opens the account menu, which leads here.
-                val accountMenu = remember(nav) {
-                    com.opentune.ui.components.AccountMenuNav(
-                        addAccount = { nav.navigate("login") },
-                        manageAccounts = { nav.navigate("settings?page=account") },
-                        settings = { nav.navigate("settings") },
-                    )
-                }
-                CompositionLocalProvider(LocalHazeState provides null, com.opentune.ui.components.LocalAccountMenu provides accountMenu) {
+                CompositionLocalProvider(LocalHazeState provides null) {
                     NavHost(
                         navController = nav,
                         startDestination = Tab.HOME.route,
@@ -667,7 +659,6 @@ fun AppRoot(vm: PlayerViewModel) {
                                 onOpenEqualizer = { nav.navigate("equalizer") },
                                 onOpenReplay = { nav.navigate("replay") },
                                 onOpenWrapped = { nav.navigate("wrapped") },
-                                onSignIn = { nav.navigate("login") },
                                 onOpenDownloads = { nav.navigate("downloads") },
                                 onOpenSpotify = { nav.navigate("import") },
                                 onOpenDevices = { nav.navigate("devices") },
@@ -677,19 +668,12 @@ fun AppRoot(vm: PlayerViewModel) {
                             com.opentune.ui.settings.LinkDeviceScreen(
                                 content,
                                 onBack = { nav.popBackStack() },
-                                onSignIn = { nav.navigate("login") },
                                 onTogether = { nav.navigate("together") },
                                 onRemote = { nav.navigate("tv-remote") },
                             )
                         }
                         page("tv-remote") {
                             com.opentune.ui.remote.TvRemoteScreen(content, onBack = { nav.popBackStack() })
-                        }
-                        page("login") { entry ->
-                            LaunchedEffect(entry.id) {
-                                appContext.startActivity(com.opentune.ui.account.SignInActivity.intent(appContext))
-                                if (nav.currentBackStackEntry == entry) nav.popBackStack()
-                            }
                         }
                         page("downloads") { DownloadsScreen(content, actions, onBack = { nav.popBackStack() }, onOpenList = { id -> nav.navigate("downloaded/${Uri.encode(id)}") }) }
                         page("downloaded/{id}", listOf(navArgument("id") { type = NavType.StringType })) { e ->

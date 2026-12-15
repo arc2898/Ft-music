@@ -34,7 +34,7 @@ class LinkDeviceScreenTest {
     @Test fun eachDeviceShowsItsSteps() {
         compose.setContent {
             MaterialTheme(darkColorScheme()) {
-                Surface { LinkDeviceScreen(PaddingValues(), onBack = { }, onSignIn = { }, onTogether = { }) }
+                Surface { LinkDeviceScreen(PaddingValues(), onBack = { }, onTogether = { }) }
             }
         }
         compose.onNodeWithText("Install OpenTune for TV").assertExists()

@@ -52,7 +52,8 @@ class AccountPageTest {
         }
         compose.onNodeWithText("Account & integrations").performClick()
         compose.waitForIdle()
-        compose.onNodeWithText("Sign in").assertExists()
+        compose.onNodeWithText("Spotify").assertExists()
+        compose.onAllNodesWithText("YouTube Music account").assertCountEquals(0)
         val list = compose.onNode(hasScrollToNodeAction())
         list.performScrollToNode(hasText("Connected services", ignoreCase = true))
         list.performScrollToNode(hasText("Music server"))

@@ -117,6 +117,25 @@ object AccountStore {
         if (_signedIn.value) refreshProfile()
     }
 
+    /**
+     * The phone app no longer has a YouTube account: forget any session an
+     * older version kept, so no request is signed and nothing syncs. The TV
+     * app still signs in, and keeps its own.
+     */
+    fun clearSessions() {
+        loading?.cancel()
+        saved.clear()
+        activeId = null
+        prefs?.edit { clear() }
+        Innertube.cookie = null
+        Innertube.selectChannel(null, null)
+        _listeningAs.value = null
+        _signedIn.value = false
+        _account.value = null
+        _accounts.value = emptyList()
+        StreamResolver.onSessionChanged()
+    }
+
     private fun load(p: SharedPreferences): List<Stored> =
         p.getString(K_LIST, null)?.let { runCatching { json.decodeFromString<List<Stored>>(it) }.getOrNull() }
             ?.filter { hasSession(it.cookie) }.orEmpty()

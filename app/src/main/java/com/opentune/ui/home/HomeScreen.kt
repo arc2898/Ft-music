@@ -42,6 +42,7 @@ import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Headphones
 import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.foundation.layout.Spacer
 import com.opentune.ui.theme.Icon
 import androidx.compose.material3.IconButton
@@ -271,20 +272,7 @@ fun HomeScreen(
             if (songs.size < 6) null else com.opentune.data.history.DailyMixes.Mix("spotify:${m.id}", m.name, m.readableDescription, songs)
         }
     }
-    val signedIn by AccountStore.signedIn.collectAsState()
-    val account by AccountStore.account.collectAsState()
-    val savedAccounts by AccountStore.accounts.collectAsState()
-    val homeAccount = signedIn to savedAccounts.firstOrNull { it.active }?.id
     // Switching between two signed-in accounts must refresh recommendations too.
-    var seenAccount by remember { mutableStateOf(homeAccount) }
-    LaunchedEffect(homeAccount) {
-        if (homeAccount != seenAccount) {
-            seenAccount = homeAccount
-            MusicRepository.refreshHomeRecommendations()
-            loader.reload(keepContent = true)
-        }
-    }
-
     val page = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
     val app = LocalActivityLifecycle()
     if (historyOpen) {
@@ -350,8 +338,7 @@ fun HomeScreen(
     ) {
         LazyColumn(state = listState, contentPadding = contentPadding, modifier = Modifier.fillMaxSize().nestedScroll(covers.scrollWatch)) {
             item(key = "top") {
-                // A greeting for the time of day, by name when signed in, with the
-                // account (and settings) one tap away on the right.
+                // A greeting for the time of day, with Settings one tap away on the right.
                 // Read again each time Home comes back into view: kept from the morning,
                 // it still said good morning at night.
                 val shownAt by page.currentStateFlow.collectAsState()
@@ -364,15 +351,13 @@ fun HomeScreen(
                     in 17..21 -> "Good evening"
                     else -> "Late night"
                 }
-                // A name only when there really is one: the signed-in account's, or the
-                // one entered for Listen together. Otherwise the greeting stands alone.
-                val firstName = (account?.name ?: com.opentune.data.together.Together.savedName)
+                // The name entered for Listen together, when there is one: no account is needed.
+                val firstName = com.opentune.data.together.Together.savedName
                     .substringBefore(' ').trim().takeIf { it.isNotBlank() }
                 Column(
                     Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.statusBars)
                         .padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 8.dp),
                 ) {
-                    // The greeting sits right over the name, the buttons beside the pair.
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Column(Modifier.weight(1f)) {
@@ -392,15 +377,7 @@ fun HomeScreen(
                         if (onRecognize != null) {
                             GlassIconButton(Icons.Rounded.GraphicEq, "Name a song playing nearby", onRecognize, size = 48.dp)
                         }
-                        // The account menu (switch, add, manage, Settings) where the shell provides it.
-                        val menu = com.opentune.ui.components.LocalAccountMenu.current
-                        var menuOpen by remember { mutableStateOf(false) }
-                        if (menuOpen && menu != null) com.opentune.ui.components.AccountMenu(menu, onDismiss = { menuOpen = false })
-                        GlassIconButton(Icons.Rounded.Person, "Account and settings", if (menu != null) ({ menuOpen = true }) else onOpenSettings, size = 48.dp) {
-                            val photo = account?.thumbnailUrl
-                            if (photo != null) Artwork(photo, Modifier.size(48.dp), CircleShape)
-                            else Icon(Icons.Rounded.Person, "Account and settings", Modifier.size(24.dp))
-                        }
+                        GlassIconButton(Icons.Rounded.Settings, "Settings", onOpenSettings, size = 48.dp)
                     }
                 }
             }
@@ -413,8 +390,8 @@ fun HomeScreen(
             // for you and YouTube Music's shelves in an order of their own (see HomeLayout).
             if ("speed-dial" in on && ui.speedDial && speedDial.size >= SPEED_DIAL_MIN) item(key = "speed-dial") {
                 SpeedDialSection(speedDial,
-                    strapline = feed.speedDial?.subtitle?.takeIf { it.isNotBlank() } ?: account?.name?.substringBefore(' ').orEmpty(),
-                    avatarUrl = account?.thumbnailUrl, onItemClick = onItemClick, onOpenAll = onOpenSpeedDial,
+                    strapline = feed.speedDial?.subtitle?.takeIf { it.isNotBlank() }.orEmpty(),
+                    avatarUrl = null, onItemClick = onItemClick, onOpenAll = onOpenSpeedDial,
                     title = runtime.title("speed-dial", "Speed dial"))
             }
             if ("mixes" in on && daylist != null) item(key = "daylist") {

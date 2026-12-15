@@ -94,25 +94,12 @@ internal enum class LinkTarget(val label: String, val icon: ImageVector) {
 fun LinkDeviceScreen(
     contentPadding: PaddingValues,
     onBack: () -> Unit,
-    onSignIn: () -> Unit,
     onTogether: () -> Unit,
     onRemote: () -> Unit = {},
 ) {
     val context = LocalContext.current
     var target by rememberSaveable { mutableStateOf(LinkTarget.TV) }
     var casting by remember { mutableStateOf(false) }
-    var scanning by remember { mutableStateOf(false) }
-    // The TV's code read here goes the same way as one scanned with the phone's camera app:
-    // a sign-in code asks to approve, any other OpenTune link opens.
-    if (scanning) com.opentune.ui.account.QrScannerDialog(onDismiss = { scanning = false }) { text ->
-        scanning = false
-        val view = Intent(Intent.ACTION_VIEW, text.toUri())
-        if (!com.opentune.ui.account.PairingLinks.receive(view)) {
-            if (com.opentune.ui.Links.parse(text) != null || text.startsWith("opentune://")) com.opentune.ui.Links.receive(view)
-            else Pills.error("That isn't an OpenTune code", context)
-        }
-    }
-    val signedIn by AccountStore.signedIn.collectAsState()
     if (casting) com.opentune.ui.cast.CastSheet { casting = false }
 
     fun open(url: String) {
@@ -123,17 +110,12 @@ fun LinkDeviceScreen(
         val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
         runCatching { context.startActivity(Intent.createChooser(send, "Send the link")) }
     }
-    fun camera() {
-        // Scanned here, in the app; a phone without a camera can still scan with any other phone's camera app.
-        if (context.packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY)) scanning = true
-        else Pills.error("This device has no camera. Scan the code with the phone's camera app", context)
-    }
 
     LazyColumn(contentPadding = contentPadding, modifier = Modifier.fillMaxSize()) {
         item { PageHeader("Link a device", onBack = onBack) }
         item {
             Text(
-                "Sign in your TV, open OpenTune on a computer, play on a speaker or listen with a friend.",
+                "Control your TV, open OpenTune on a computer, play on a speaker or listen with a friend.",
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 20.dp),
@@ -152,7 +134,7 @@ fun LinkDeviceScreen(
             ) { shown ->
                 Column(Modifier.padding(top = 20.dp)) {
                     when (shown) {
-                        LinkTarget.TV -> TvSteps(signedIn, onSignIn, ::camera, ::open, ::share, onRemote)
+                        LinkTarget.TV -> TvSteps(::open, ::share, onRemote)
                         LinkTarget.COMPUTER -> DeviceCard(
                             "In your browser",
                             "Browse, search and listen on a computer. Your library there stays in that browser.",
@@ -209,12 +191,9 @@ fun LinkDeviceScreen(
     }
 }
 
-/** The steps for a TV: the TV shows a code and this phone signs it in. */
+/** The TV: controlled from here, with the TV app installed from the release. */
 @Composable
 private fun TvSteps(
-    signedIn: Boolean,
-    onSignIn: () -> Unit,
-    camera: () -> Unit,
     open: (String) -> Unit,
     share: (String) -> Unit,
     onRemote: () -> Unit,
@@ -222,28 +201,16 @@ private fun TvSteps(
     DeviceCard("Remote control", "Use this phone as a trackpad and remote for OpenTune on the TV: a cursor you steer with a finger, or a pad of buttons.", compact = true) {
         Buttons({ SheetButton("Control the TV", onClick = onRemote, icon = Icons.Rounded.Tv, tone = SheetTone.Primary) })
     }
-    DeviceCard("Android TV", "Sign the TV in with this phone's YouTube Music account. No typing with the remote.") {
-        Step(1, "Install OpenTune for TV", "A separate app made for the remote. Get OpenTune-TV from the latest release.") {
+    DeviceCard("Android TV", "A separate app made for the remote. It plays on its own; this phone controls it.") {
+        Step(1, "Install OpenTune for TV", "Get OpenTune-TV from the latest release.") {
             Buttons(
                 { SheetButton("Get the app", onClick = { open(RELEASES) }, icon = Icons.Rounded.Download) },
                 { SheetButton("Share", onClick = { share(RELEASES) }, icon = Icons.Rounded.Share) },
             )
         }
-        Step(2, "Show the code on the TV", "On the TV, open Settings, then Account, and choose Sign in.")
-        Step(3, "Scan it with this phone", "Scan it right here in OpenTune, or with the phone's own camera app, then approve on this phone.", last = true) {
-            if (signedIn) {
-                Buttons({ SheetButton("Open the camera", onClick = camera, icon = Icons.Rounded.CameraAlt, tone = SheetTone.Primary) })
-            } else {
-                Text(
-                    "Sign in to YouTube Music on this phone first.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.error,
-                )
-                Buttons({ SheetButton("Sign in", onClick = onSignIn, tone = SheetTone.Primary) })
-            }
+        Step(2, "Pair the remote", "Both devices on the same Wi-Fi, then open Remote control here.", last = true) {
+            Buttons({ SheetButton("TV information", onClick = { open(com.opentune.data.config.RemoteConfig.current.tv) }, icon = Icons.AutoMirrored.Rounded.OpenInNew) })
         }
-        Buttons({ SheetButton("TV information", onClick = { open(com.opentune.data.config.RemoteConfig.current.tv) }, icon = Icons.AutoMirrored.Rounded.OpenInNew) })
-        Note(Icons.Rounded.Lock, "Both on the same Wi-Fi. The code lasts two minutes, and the session goes straight to the TV, encrypted. Each keeps its own library.")
     }
 }
 

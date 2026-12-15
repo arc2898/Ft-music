@@ -229,7 +229,6 @@ fun SettingsScreen(
     onOpenEqualizer: () -> Unit,
     onOpenReplay: () -> Unit,
     onOpenWrapped: () -> Unit = {},
-    onSignIn: () -> Unit = {},
     onOpenDownloads: () -> Unit = {},
     onOpenSpotify: () -> Unit = {},
     onOpenDevices: () -> Unit = {},
@@ -239,9 +238,7 @@ fun SettingsScreen(
     val motion by AppSettings.ui.collectAsState()
     var query by rememberSaveable { mutableStateOf("") }
     var openKey by rememberSaveable { mutableStateOf(startPage) }
-    val signedIn by AccountStore.signedIn.collectAsState()
-    val account by AccountStore.account.collectAsState()
-    val sections = settingsSections(onOpenEqualizer, onOpenReplay, onOpenWrapped, onSignIn, onOpenDownloads, onOpenSpotify, onOpenDevices)
+    val sections = settingsSections(onOpenEqualizer, onOpenReplay, onOpenWrapped, onOpenDownloads, onOpenSpotify, onOpenDevices)
     val placed = remember(sections) { place(sections) }
     var sourcesOpen by rememberSaveable { mutableStateOf(false) }
     if (sourcesOpen) AudioAddonsSheet { sourcesOpen = false }
@@ -357,19 +354,12 @@ fun SettingsScreen(
                                         NavRow("Audio sources", { sourcesOpen = true }, summary = audioSourcesSummary(), icon = Icons.Rounded.Extension)
                                         RowDivider()
                                     }
-                                    val summary = if (c.key == "account") {
-                                        if (signedIn) account?.name ?: "Signed in to YouTube Music" else "Not signed in"
-                                    } else {
-                                        c.summary
-                                    }
-                                    // The account row wears the signed-in Google photo in place of the icon.
-                                    val avatar = account?.thumbnailUrl?.takeIf { c.key == "account" && signedIn }
+                                    val summary = c.summary
                                     NavRow(
                                         c.title,
                                         { openKey = c.key },
                                         summary = summary,
-                                        icon = if (avatar == null) c.icon else null,
-                                        leading = avatar?.let { url -> { Artwork(url, Modifier.size(28.dp), CircleShape) } },
+                                        icon = c.icon,
                                     )
                                 }
                             }
@@ -449,14 +439,10 @@ private fun settingsSections(
     onOpenEqualizer: () -> Unit,
     onOpenReplay: () -> Unit,
     onOpenWrapped: () -> Unit,
-    onSignIn: () -> Unit,
     onOpenDownloads: () -> Unit,
     onOpenSpotify: () -> Unit,
     onOpenDevices: () -> Unit,
 ): List<Section> {
-    val signedIn by AccountStore.signedIn.collectAsState()
-    val account by AccountStore.account.collectAsState()
-    val accounts by AccountStore.accounts.collectAsState()
     val done by Downloads.done.collectAsState(Downloads.doneNow())
     var downloadQualityDialog by remember { mutableStateOf(false) }
     var lyricsSourcesDialog by remember { mutableStateOf(false) }
@@ -472,7 +458,6 @@ private fun settingsSections(
     var fontDialog by remember { mutableStateOf(false) }
     var languageDialog by remember { mutableStateOf(false) }
     var recommenderDialog by remember { mutableStateOf(false) }
-    var historyTargetDialog by remember { mutableStateOf(false) }
     var followedDialog by remember { mutableStateOf(false) }
     var hiddenDialog by remember { mutableStateOf(false) }
     val hidden by LibraryStore.hidden.collectAsState()
@@ -494,9 +479,6 @@ private fun settingsSections(
     val lastFm by LastFm.account.collectAsState()
     val scrobblesWaiting by LastFm.queued.collectAsState()
     val lyricsSettings by AppSettings.lyrics.collectAsState()
-    var confirmSignOut by remember { mutableStateOf(false) }
-    var listenAsOpen by remember { mutableStateOf(false) }
-    if (listenAsOpen) ListenAsSheet(onDismiss = { listenAsOpen = false })
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val theme by AppSettings.theme.collectAsState()
@@ -617,16 +599,6 @@ private fun settingsSections(
             label = { it.label },
             onSelect = { language -> languageDialog = false; com.opentune.ui.theme.AppLanguages.select(context, language) },
             onDismiss = { languageDialog = false },
-        )
-    }
-    if (historyTargetDialog) {
-        ChoiceSheet(
-            title = "Sync listening history",
-            options = com.opentune.data.history.ListeningHistoryTarget.entries,
-            selected = pb.listeningHistoryTarget,
-            label = { "${it.label} · ${it.summary}" },
-            onSelect = { target -> AppSettings.updatePlayback { it.copy(listeningHistoryTarget = target) } },
-            onDismiss = { historyTargetDialog = false },
         )
     }
     if (recommenderDialog) {
@@ -763,22 +735,6 @@ private fun settingsSections(
             onDismiss = { downloadQualityDialog = false },
         )
     }
-    if (confirmSignOut) {
-        FloatingDialog(
-            onDismissRequest = { confirmSignOut = false },
-            title = { Text("Sign out?") },
-            text = { Text("Your likes and playlists on this device stay. YouTube Music stops seeing what you play here.") },
-            confirmButton = {
-                SheetButton("Sign out", tone = SheetTone.Danger, onClick = {
-                    confirmSignOut = false
-                    AccountStore.signOut()
-                    // Every cookie goes, so Spotify's sign-in is put back afterwards.
-                    com.opentune.ui.spotify.SpotifyConnection.keepingSpotify { android.webkit.CookieManager.getInstance().removeAllCookies(it) }
-                })
-            },
-            dismissButton = { SheetButton("Cancel", onClick = { confirmSignOut = false }, closes = true) },
-        )
-    }
     if (folderDialog) {
         var folders by remember { mutableStateOf<List<Pair<String, Int>>>(emptyList()) }
         LaunchedEffect(Unit) { folders = runCatching { LocalMusic.folders(context) }.getOrDefault(emptyList()) }
@@ -802,45 +758,8 @@ private fun settingsSections(
 
     return listOf(
         Section(
-            "Account",
-            listOfNotNull(
-                Entry("YouTube Music account", "sign in login google profile switch add youtube") {
-                    val active = accounts.firstOrNull { it.active }
-                    if (signedIn && active != null) YouTubeMusicHero(active.name, active.email, active.thumbnailUrl, onSignIn)
-                    else YouTubeMusicHero(null, null, null, onSignIn)
-                },
-                if (signedIn) {
-                    Entry("Listen as", "listen as brand channel profile personal switch identity library") {
-                        val listeningAs by AccountStore.listeningAs.collectAsState()
-                        val own = accounts.firstOrNull { it.active }?.name.orEmpty()
-                        NavRow("Listen as", { listenAsOpen = true }, summary = listeningAs ?: own.ifBlank { "Your own profile" }, icon = Icons.Rounded.AccountCircle)
-                    }
-                } else null,
-                if (signedIn && accounts.size > 1) {
-                    Entry("Other accounts", "switch google account multiple other remove") {
-                        Column {
-                            accounts.filterNot { it.active }.forEachIndexed { i, acc ->
-                                if (i > 0) RowDivider()
-                                SettingRow(
-                                    acc.name.ifBlank { "Signed in" },
-                                    summary = acc.email.ifBlank { "Tap to switch" },
-                                    onClick = { AccountStore.switchTo(acc.id) },
-                                    leading = { Artwork(acc.thumbnailUrl, Modifier.size(32.dp), CircleShape) },
-                                    trailing = {
-                                        androidx.compose.material3.IconButton(onClick = { AccountStore.remove(acc.id) }) {
-                                            Icon(Icons.Rounded.Close, com.opentune.i18n.Tr.f("Remove {0}", acc.name.ifBlank { acc.email }))
-                                        }
-                                    },
-                                )
-                            }
-                        }
-                    }
-                } else null,
-                if (signedIn) {
-                    Entry("Add another account", "add switch google account multiple") {
-                        NavRow("Add another account", onSignIn, summary = "Switch between YouTube Music accounts", icon = Icons.Rounded.PersonAdd)
-                    }
-                } else null,
+            "Services",
+            listOf(
                 Entry("Spotify account", "spotify connect sign in login account playlists library sync disconnect canvas video loop likes mixes") {
                     ServiceRow(
                         ServiceKind.Spotify, "Spotify",
@@ -864,14 +783,9 @@ private fun settingsSections(
                         chevron = false,
                     )
                 },
-                Entry("Link a device", "tv television web browser computer cast speaker chromecast watch wear together qr pairing sign in with your phone platforms") {
-                    NavRow("Link a device", onOpenDevices, summary = "Sign in your TV, the web player, speakers and more", leading = { ServiceMark(ServiceKind.Devices) })
+                Entry("Link a device", "tv television web browser computer cast speaker chromecast watch wear together qr pairing platforms") {
+                    NavRow("Link a device", onOpenDevices, summary = "Remote control, the web player, speakers and more", leading = { ServiceMark(ServiceKind.Devices) })
                 },
-                if (signedIn) {
-                    Entry("Sign out", "logout account") {
-                        CentredAction(if (accounts.size > 1) "Sign out of this account" else "Sign out", danger = true) { confirmSignOut = true }
-                    }
-                } else null,
             ),
         ),
         Section(
@@ -1028,23 +942,6 @@ private fun settingsSections(
                         icon = Icons.Rounded.AutoAwesome,
                         value = pb.recommender.label,
                     )
-                },
-                Entry("Sync listening history", "youtube account privacy sync spotify history") {
-                    NavRow("Sync listening history", { historyTargetDialog = true },
-                        summary = "YouTube Music needs a signed-in account. Spotify does not accept plays from other services; likes can sync separately. Connected scrobblers keep their own settings.",
-                        icon = Icons.Rounded.History, value = pb.listeningHistoryTarget.label)
-                },
-                Entry("Pause account sync", "private pause youtube spotify history recommendations") {
-                    ToggleRow("Pause account sync", pb.pauseListeningHistory,
-                        { v -> AppSettings.updatePlayback { it.copy(pauseListeningHistory = v) } },
-                        summary = "Pause sending new listens to YouTube Music. Your local history, listening stats and personal recommendations keep updating. Paused listens are never sent later; likes and connected scrobblers keep their own settings.",
-                        icon = Icons.Rounded.History)
-                },
-                Entry("Listens from YouTube Music", "import sync history youtube music other apps outside recents") {
-                    ToggleRow("Listens from YouTube Music", pb.importAccountHistory,
-                        { v -> AppSettings.updatePlayback { it.copy(importAccountHistory = v) }; if (v) com.opentune.data.history.AccountHistory.syncSoon(force = true) },
-                        summary = "What you play in YouTube Music or other apps on your account shows in your history, Recents and Replay here",
-                        icon = Icons.Rounded.History)
                 },
                 Entry("Don't repeat songs in current session", "autoplay duplicates") {
                     ToggleRow("Don't repeat songs in current session", pb.noRepeatInSession, { v -> AppSettings.updatePlayback { it.copy(noRepeatInSession = v) } }, summary = "Autoplay won't add a song already played or queued this session", icon = Icons.Rounded.History)
@@ -1894,41 +1791,3 @@ private fun CentredAction(label: String, danger: Boolean = false, onClick: () ->
     }
 }
 
-/**
- * The profiles the signed-in Google account can listen as, its own and any Brand channel it
- * owns, read from YouTube when opened; the one chosen is remembered for the account.
- */
-@Composable
-private fun ListenAsSheet(onDismiss: () -> Unit) {
-    val listeningAs by AccountStore.listeningAs.collectAsState()
-    val profiles by androidx.compose.runtime.produceState<List<com.opentune.data.model.AccountChannel>?>(null) {
-        value = withContext(Dispatchers.IO) { AccountStore.profiles() }
-    }
-    com.opentune.ui.components.FloatingCard(onDismiss = onDismiss, title = "Listen as") {
-        Column(Modifier.padding(bottom = 12.dp)) {
-            val list = profiles
-            when {
-                list == null -> Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
-                    androidx.compose.material3.CircularProgressIndicator(Modifier.size(28.dp), strokeWidth = 2.5.dp)
-                }
-                list.isEmpty() -> Text(
-                    "YouTube didn't list any other profiles for this account.",
-                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 16.dp),
-                )
-                else -> list.forEachIndexed { i, p ->
-                    // The account's own profile is the one that isn't a delegated page.
-                    val own = p.pageId == null
-                    val chosen = if (listeningAs == null) own else p.name == listeningAs
-                    SettingRow(
-                        p.name,
-                        summary = p.subtitle.ifBlank { if (own) "Personal" else "Brand" },
-                        leading = { Artwork(p.thumbnailUrl, Modifier.size(40.dp), CircleShape) },
-                        trailing = if (chosen) ({ Icon(Icons.Rounded.Check, "In use", tint = MaterialTheme.colorScheme.primary) }) else null,
-                        onClick = { if (!chosen) AccountStore.listenAs(p, own); onDismiss() },
-                    )
-                }
-            }
-        }
-    }
-}
