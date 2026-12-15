@@ -4,6 +4,7 @@ import android.app.Application
 import android.appwidget.AppWidgetManager
 import android.view.View
 import android.widget.ImageButton
+import android.widget.ProgressBar
 import android.widget.TextView
 import androidx.test.core.app.ApplicationProvider
 import com.opentune.R
@@ -33,7 +34,10 @@ class NowPlayingWidgetTest {
         NowPlayingWidget().onUpdate(context, AppWidgetManager.getInstance(context), intArrayOf(id))
         val view = manager.getViewFor(id)
         assertEquals("Nothing playing", view.findViewById<TextView>(R.id.widget_title).text.toString())
-        assertEquals(View.GONE, view.findViewById<View>(R.id.widget_like).visibility)
+        // Every media control is on the compact widget, not just play and next.
+        assertEquals(View.VISIBLE, view.findViewById<View>(R.id.widget_previous).visibility)
+        assertEquals(View.VISIBLE, view.findViewById<View>(R.id.widget_play).visibility)
+        assertEquals(View.VISIBLE, view.findViewById<View>(R.id.widget_next).visibility)
         assertEquals("Play", view.findViewById<ImageButton>(R.id.widget_play).contentDescription)
     }
 
@@ -59,11 +63,21 @@ class NowPlayingWidgetTest {
         val view = manager.getViewFor(id)
         assertEquals("Blinding Lights", view.findViewById<TextView>(R.id.widget_title).text.toString())
         assertEquals("The Weeknd", view.findViewById<TextView>(R.id.widget_artist).text.toString())
-        assertEquals(View.GONE, view.findViewById<View>(R.id.widget_like).visibility)
         assertEquals("Play", view.findViewById<ImageButton>(R.id.widget_play).contentDescription)
     }
 
-    @Test fun compactWidgetRestoresSecondaryControlsWhenResizedWider() {
+    @Test fun theProgressLineFollowsTheSavedPosition() {
+        context.getSharedPreferences("widget", 0).edit().putString("id", "aaaaaaaaaa1")
+            .putString("title", "A saved song").putString("artist", "An artist")
+            .putLong("position", 100_000).putLong("duration", 200_000).commit()
+        val id = manager.createWidget(NowPlayingWidget::class.java, R.layout.widget_now_playing)
+        NowPlayingWidget().onUpdate(context, AppWidgetManager.getInstance(context), intArrayOf(id))
+        val bar = manager.getViewFor(id).findViewById<ProgressBar>(R.id.widget_progress)
+        assertEquals(1_000, bar.max)
+        assertEquals(500, bar.progress)
+    }
+
+    @Test fun everySizeKeepsTheMediaControls() {
         context.getSharedPreferences("widget", 0).edit().putString("id", "aaaaaaaaaa1")
             .putString("title", "A saved song").putString("artist", "An artist").commit()
         val realManager = AppWidgetManager.getInstance(context)
@@ -73,8 +87,7 @@ class NowPlayingWidgetTest {
             realManager.updateAppWidgetOptions(id, options)
             NowPlayingWidget().onAppWidgetOptionsChanged(context, realManager, id, options)
             val view = manager.getViewFor(id)
-            assertEquals(if (width >= 420) View.VISIBLE else View.GONE, view.findViewById<View>(R.id.widget_like).visibility)
-            assertEquals(if (width >= 360) View.VISIBLE else View.GONE, view.findViewById<View>(R.id.widget_previous).visibility)
+            assertEquals(View.VISIBLE, view.findViewById<View>(R.id.widget_previous).visibility)
             assertEquals(View.VISIBLE, view.findViewById<View>(R.id.widget_play).visibility)
             assertEquals(View.VISIBLE, view.findViewById<View>(R.id.widget_next).visibility)
             assertEquals("A saved song", view.findViewById<TextView>(R.id.widget_title).text.toString())

@@ -13,9 +13,14 @@ import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
@@ -28,10 +33,12 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.materialkolor.PaletteStyle
-import com.materialkolor.rememberDynamicColorScheme
+import com.materialkolor.dynamicColorScheme
 import com.opentune.data.settings.PaletteStyleOption
 import com.opentune.data.settings.ThemeMode
 import com.opentune.data.settings.ThemeSettings
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 @Composable
 fun ThemeSettings.isDark(): Boolean = when (mode) {
@@ -41,6 +48,39 @@ fun ThemeSettings.isDark(): Boolean = when (mode) {
 }
 
 fun PaletteStyleOption.toPaletteStyle(): PaletteStyle = PaletteStyle.valueOf(name)
+
+/** What makes a scheme: the same four give the same colours, so each is made once. */
+private data class SchemeKey(val seed: Color, val dark: Boolean, val amoled: Boolean, val style: PaletteStyle)
+
+/** Recent schemes, touched first out: toggling light/dark or a song's colours back is instant. */
+private val schemeCache = object : LinkedHashMap<SchemeKey, androidx.compose.material3.ColorScheme>(8, 0.75f, true) {
+    override fun removeEldestEntry(eldest: MutableMap.MutableEntry<SchemeKey, androidx.compose.material3.ColorScheme>?) = size > 8
+}
+
+private fun cachedScheme(key: SchemeKey): androidx.compose.material3.ColorScheme? = synchronized(schemeCache) { schemeCache[key] }
+
+private fun makeScheme(key: SchemeKey): androidx.compose.material3.ColorScheme =
+    dynamicColorScheme(seedColor = key.seed, isDark = key.dark, isAmoled = key.amoled, style = key.style)
+
+/**
+ * A scheme for these colours, made once and kept: the palette is the same work
+ * on every light/dark toggle otherwise. The other side of the toggle is made
+ * while this one shows, so switching doesn't wait for it.
+ */
+@Composable
+private fun rememberScheme(seed: Color, dark: Boolean, amoled: Boolean, style: PaletteStyle): androidx.compose.material3.ColorScheme {
+    val key = remember(seed, dark, amoled, style) { SchemeKey(seed, dark, amoled, style) }
+    val scheme = remember(key) {
+        cachedScheme(key) ?: makeScheme(key).also { synchronized(schemeCache) { schemeCache[key] = it } }
+    }
+    LaunchedEffect(key) {
+        withContext(Dispatchers.Default) {
+            val other = key.copy(dark = !key.dark)
+            if (cachedScheme(other) == null) synchronized(schemeCache) { schemeCache[other] = makeScheme(other) }
+        }
+    }
+    return scheme
+}
 
 /**
  * The app theme. The scheme comes from, in order: the playing track's artwork
@@ -61,10 +101,10 @@ fun songAccents(): Pair<Color, Color> {
     val seed = LocalArtworkSeed.current
     val theme = MaterialTheme.colorScheme
     if (seed == null) return theme.primary to theme.tertiary
-    val scheme = rememberDynamicColorScheme(
-        seedColor = seed,
-        isDark = theme.background.red + theme.background.green + theme.background.blue < 1.5f,
-        isAmoled = false,
+    val scheme = rememberScheme(
+        seed = seed,
+        dark = theme.background.red + theme.background.green + theme.background.blue < 1.5f,
+        amoled = false,
         style = PaletteStyle.Vibrant,
     )
     val primary by animateColorAsState(scheme.primary, tween(600), label = "songPrimary")
@@ -82,15 +122,15 @@ fun OpenTuneTheme(
     val seed = artworkSeed?.takeIf { settings.colorFromArtwork }
     val useWallpaper = seed == null && settings.dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
 
-    val generated = rememberDynamicColorScheme(
-        seedColor = seed ?: Color(settings.seedColor),
-        isDark = dark,
-        isAmoled = settings.pureBlack,
+    val generated = rememberScheme(
+        seed = seed ?: Color(settings.seedColor),
+        dark = dark,
+        amoled = settings.pureBlack,
         style = settings.paletteStyle.toPaletteStyle(),
     )
     val base = if (useWallpaper) {
         val context = LocalContext.current
-        if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+        remember(context, dark) { if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context) }
     } else {
         generated
     }
@@ -98,7 +138,10 @@ fun OpenTuneTheme(
     val scheme = if (dark && settings.pureBlack) brandedBase.toPureBlack() else brandedBase
 
     MaterialTheme(
-        colorScheme = scheme.animated(),
+        // A light/dark switch starts a fresh set of colour animations, at their
+        // target: the change of mode is one step, not 600 ms of the whole app
+        // recomposing every frame. A new song's colours still ease in.
+        colorScheme = key(dark) { scheme.animated() },
         typography = rememberAppTypography(settings),
         shapes = AppShapes,
     ) {
@@ -116,10 +159,10 @@ fun OpenTuneTheme(
  */
 @Composable
 fun PlayerTheme(seed: Color?, settings: ThemeSettings, neutral: Boolean = false, active: Boolean = true, content: @Composable () -> Unit) {
-    val scheme = rememberDynamicColorScheme(
-        seedColor = seed ?: Color(settings.seedColor),
-        isDark = true,
-        isAmoled = settings.pureBlack,
+    val scheme = rememberScheme(
+        seed = seed ?: Color(settings.seedColor),
+        dark = true,
+        amoled = settings.pureBlack,
         style = PaletteStyle.Vibrant,
     )
     val amoled = settings.playerBackground == com.opentune.data.settings.PlayerBackground.AMOLED

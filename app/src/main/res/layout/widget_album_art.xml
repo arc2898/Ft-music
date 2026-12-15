@@ -9,7 +9,12 @@
     <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_gravity="bottom" android:padding="14dp" android:orientation="vertical">
         <TextView android:id="@+id/widget_title" style="@style/WidgetTitle" android:textSize="21sp" android:maxLines="2" android:text="@string/widget_nothing_playing" />
         <TextView android:id="@+id/widget_artist" style="@style/WidgetArtist" android:text="@string/widget_open" />
-        <LinearLayout android:layout_width="match_parent" android:layout_height="56dp" android:layout_marginTop="14dp" android:orientation="horizontal" android:gravity="center_vertical">
+        <ProgressBar android:id="@+id/widget_progress" style="?android:attr/progressBarStyleHorizontal" android:layout_width="match_parent" android:layout_height="2dp" android:layout_marginTop="12dp" android:max="1000" android:progressTint="#FFFFFFFF" android:progressBackgroundTint="#33FFFFFF" />
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:orientation="horizontal" android:gravity="center_vertical">
+            <Chronometer android:id="@+id/widget_time" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="#C7FFFFFF" android:textSize="11sp" android:fontFamily="sans-serif-medium" />
+            <TextView android:id="@+id/widget_total" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="end" android:textColor="#C7FFFFFF" android:textSize="11sp" android:fontFamily="sans-serif-medium" />
+        </LinearLayout>
+        <LinearLayout android:layout_width="match_parent" android:layout_height="56dp" android:layout_marginTop="8dp" android:orientation="horizontal" android:gravity="center_vertical">
             <ImageButton android:id="@+id/widget_previous" style="@style/WidgetButton" android:src="@drawable/ic_widget_previous" android:contentDescription="@string/widget_previous" />
             <TextView android:importantForAccessibility="no" android:layout_width="0dp" android:layout_height="1dp" android:layout_weight="1" />
             <ImageButton android:id="@+id/widget_play" android:layout_width="56dp" android:layout_height="56dp" android:padding="12dp" android:scaleType="fitCenter" android:background="@drawable/widget_play_background" android:src="@drawable/ic_widget_play" android:tint="#FF12151C" android:contentDescription="@string/widget_play" tools:ignore="UseAppTint" />
